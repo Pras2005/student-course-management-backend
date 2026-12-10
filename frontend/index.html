@@ -216,6 +216,28 @@
             </div>
             <div id="courseCatalogGrid" class="catalog-grid"></div>
           </div>
+
+          <!-- Transactional Audit Trail -->
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Transactional audit log</h2>
+              <span class="proc-tag">audit.student_course_audit</span>
+            </div>
+            <div class="table-wrap">
+              <table class="ledger-table audit-table">
+                <thead>
+                  <tr>
+                    <th>Action</th>
+                    <th>Student</th>
+                    <th>Course transition</th>
+                    <th>Performed by</th>
+                    <th>Details</th>
+                  </tr>
+                </thead>
+                <tbody id="auditTableBody"></tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -233,6 +255,7 @@
 
         <div id="studentProfileDetails" class="detail-grid"></div>
         <div id="studentCourseDetails" class="enrolled-course-box"></div>
+        <div id="studentJwtBox" class="jwt-claims-box"></div>
       </div>
     </section>
   </main>

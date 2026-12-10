@@ -3,6 +3,7 @@ const state = {
   user: null,
   courses: [],
   students: [],
+  auditLogs: [],
   selectedCourseId: null,
   searchQuery: "",
   pendingDeleteStudent: null,
@@ -29,8 +30,10 @@ const els = {
   studentSearch: document.getElementById("studentSearch"),
   studentsTableBody: document.getElementById("studentsTableBody"),
   courseCatalogGrid: document.getElementById("courseCatalogGrid"),
+  auditTableBody: document.getElementById("auditTableBody"),
   studentProfileDetails: document.getElementById("studentProfileDetails"),
   studentCourseDetails: document.getElementById("studentCourseDetails"),
+  studentJwtBox: document.getElementById("studentJwtBox"),
   editDialog: document.getElementById("editStudentDialog"),
   editForm: document.getElementById("editStudentForm"),
   deleteDialog: document.getElementById("deleteStudentDialog"),
@@ -136,12 +139,14 @@ async function refreshAdminData() {
   const qs = params.toString() ? `?${params.toString()}` : "";
   const students = await apiFetch(`/api/students${qs}`);
   state.students = students;
+  state.auditLogs = await apiFetch("/api/audit-logs?limit=8");
 
   renderCourseSelects();
   renderMetrics();
   renderFilterStrip();
   renderStudentsTable();
   renderCourseCatalog();
+  renderAuditTable();
 }
 
 function renderMetrics() {
@@ -237,6 +242,35 @@ function renderCourseCatalog() {
     .join("");
 }
 
+function renderAuditTable() {
+  if (!state.auditLogs.length) {
+    els.auditTableBody.innerHTML = '<tr><td colspan="5" class="muted">No audit events recorded yet.</td></tr>';
+    return;
+  }
+  els.auditTableBody.innerHTML = state.auditLogs
+    .map((log) => {
+      const fromCourse = log.old_course_id ? `#${log.old_course_id}` : "none";
+      const toCourse = log.new_course_id ? `#${log.new_course_id}` : "none";
+      return `<tr>
+        <td><span class="audit-badge audit-${escapeHtml(log.action)}">${escapeHtml(log.action)}</span></td>
+        <td>${escapeHtml(log.student_email)}</td>
+        <td><span class="course-code-tag">${fromCourse} -&gt; ${toCourse}</span></td>
+        <td>${escapeHtml(log.performed_by)}</td>
+        <td class="muted">${escapeHtml(log.details)}</td>
+      </tr>`;
+    })
+    .join("");
+}
+
+function decodeJwtPayload(token) {
+  try {
+    const part = token.split(".")[1].replaceAll("-", "+").replaceAll("_", "/");
+    return JSON.parse(atob(part));
+  } catch {
+    return null;
+  }
+}
+
 async function refreshStudentProfile() {
   const profile = await apiFetch("/api/students/me");
   els.studentProfileDetails.innerHTML = `
@@ -255,6 +289,18 @@ async function refreshStudentProfile() {
     `;
   } else {
     els.studentCourseDetails.innerHTML = `<p class="muted">You are not currently assigned to a course. Contact the registrar to request placement.</p>`;
+  }
+
+  const claims = decodeJwtPayload(state.token);
+  if (claims && els.studentJwtBox) {
+    els.studentJwtBox.innerHTML = `
+      <strong>Stateless JWT RBAC Claims</strong>
+      <div style="margin-top:6px;">
+        <code>sub: "${escapeHtml(claims.sub)}"</code>
+        <code>role: "${escapeHtml(claims.role)}"</code>
+        <code>student_id: ${escapeHtml(claims.student_id)}</code>
+      </div>
+    `;
   }
 }
 

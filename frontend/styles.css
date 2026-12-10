@@ -640,6 +640,56 @@ body {
   font-size: 16px;
 }
 
+.jwt-claims-box {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 6px;
+  background: #F0F4FE;
+  border: 1px solid #C9D8FA;
+  font-size: 13px;
+}
+
+.jwt-claims-box code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  background: #FFFFFF;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border-hairline);
+  margin-right: 6px;
+}
+
+.audit-table td {
+  font-size: 13px;
+  padding: 9px 12px;
+}
+
+.audit-badge {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: var(--surface-subtle);
+  color: var(--ink-primary);
+  display: inline-block;
+}
+
+.audit-REGISTER {
+  background: var(--status-emerald-bg);
+  color: var(--status-emerald);
+}
+
+.audit-COURSE_REASSIGN {
+  background: #E8EEFD;
+  color: var(--accent-cobalt);
+}
+
+.audit-DELETE_CASCADE {
+  background: var(--status-crimson-bg);
+  color: var(--status-crimson);
+}
+
 /* Modals */
 .modal {
   border: 1px solid var(--border-strong);

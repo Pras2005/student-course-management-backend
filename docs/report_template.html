@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Backend Task — Student &amp; Course Management Output Demonstration</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    @page {
+      size: A4 portrait;
+      margin: 11mm 13mm 11mm 13mm;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+      color: #0F1E36;
+      background: #FFFFFF;
+      font-size: 10.5pt;
+      line-height: 1.45;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .page {
+      page-break-after: always;
+      position: relative;
+    }
+
+    .page:last-child {
+      page-break-after: auto;
+    }
+
+    /* Header bar */
+    .doc-header {
+      border-bottom: 2px solid #0F1E36;
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+    }
+
+    .doc-title {
+      margin: 0 0 3px;
+      font-size: 19pt;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #0F1E36;
+    }
+
+    .doc-subtitle {
+      margin: 0;
+      font-size: 10pt;
+      color: #4E607A;
+    }
+
+    .repo-box {
+      text-align: right;
+      font-size: 8.8pt;
+      color: #4E607A;
+    }
+
+    .repo-box a {
+      color: #1E4ED8;
+      text-decoration: none;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 8.4pt;
+      font-weight: 500;
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .tech-pill {
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 8pt;
+      padding: 3px 8px;
+      border-radius: 4px;
+      background: #EFF3F9;
+      color: #0F1E36;
+      border: 1px solid #DCE3EE;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      border-bottom: 1px solid #DCE3EE;
+      padding-bottom: 4px;
+      margin: 0 0 9px;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: 12.5pt;
+      font-weight: 700;
+      color: #0F1E36;
+    }
+
+    .section-tag {
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 7.6pt;
+      color: #1E4ED8;
+      background: #E8EEFD;
+      padding: 2px 7px;
+      border-radius: 4px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .lead {
+      margin: 0 0 10px;
+      font-size: 9.5pt;
+      color: #33455E;
+    }
+
+    /* Compact summary matrix */
+    table.matrix {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 8.3pt;
+      margin-bottom: 11px;
+    }
+
+    table.matrix th {
+      text-align: left;
+      background: #F4F7FB;
+      color: #4E607A;
+      font-weight: 600;
+      padding: 4.5px 7px;
+      border: 1px solid #DCE3EE;
+    }
+
+    table.matrix td {
+      padding: 4.5px 7px;
+      border: 1px solid #DCE3EE;
+      vertical-align: top;
+    }
+
+    code {
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 8.2pt;
+      background: #F2F5FA;
+      padding: 1px 4px;
+      border-radius: 3px;
+      color: #0F1E36;
+    }
+
+    /* Screenshot framing */
+    .figure {
+      margin: 0 0 12px;
+      border: 1px solid #C8D4E6;
+      border-radius: 6px;
+      overflow: hidden;
+      background: #F7F9FC;
+    }
+
+    .figure img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .figure-cap {
+      padding: 6px 10px;
+      background: #F4F7FB;
+      border-top: 1px solid #DCE3EE;
+      font-size: 8.6pt;
+      color: #33455E;
+    }
+
+    .figure-cap strong {
+      color: #0F1E36;
+    }
+
+    .two-col-meta {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .info-card {
+      border: 1px solid #DCE3EE;
+      border-radius: 6px;
+      padding: 9px 11px;
+      background: #FAFCFF;
+      font-size: 8.8pt;
+    }
+
+    .info-card strong {
+      display: block;
+      margin-bottom: 3px;
+      color: #0F1E36;
+    }
+
+    pre.test-output {
+      margin: 0;
+      padding: 10px 12px;
+      background: #0F1E36;
+      color: #E6EDF8;
+      border-radius: 6px;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 7.8pt;
+      line-height: 1.45;
+      white-space: pre-wrap;
+    }
+
+    .pass {
+      color: #4ADE80;
+      font-weight: 500;
+    }
+
+    .page-foot {
+      margin-top: 8px;
+      font-size: 8pt;
+      color: #6B7C93;
+      display: flex;
+      justify-content: space-between;
+      border-top: 1px solid #E6ECF5;
+      padding-top: 5px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- PAGE 1: Overview, Architecture Matrix, and Sign-In Desk -->
+  <section class="page">
+    <header class="doc-header">
+      <div>
+        <h1 class="doc-title">Student &amp; Course Management Backend</h1>
+        <p class="doc-subtitle">Output Demonstration &amp; Verification Report — Sciqus Backend Task</p>
+      </div>
+      <div class="repo-box">
+        <div>Public GitHub Repository</div>
+        <a href="https://github.com/Pras2005/student-course-management-backend">github.com/Pras2005/student-course-management-backend</a>
+      </div>
+    </header>
+
+    <div class="pill-row">
+      <span class="tech-pill">FastAPI (Async)</span>
+      <span class="tech-pill">PostgreSQL + asyncpg</span>
+      <span class="tech-pill">Schemas: auth / academic / audit</span>
+      <span class="tech-pill">PL/pgSQL Stored Procedures</span>
+      <span class="tech-pill">Stateless JWT RBAC (sub, role)</span>
+      <span class="tech-pill">ACID Transactions</span>
+      <span class="tech-pill">Docker Compose + Pytest</span>
+    </div>
+
+    <div class="section-head">
+      <h2>Implementation Summary</h2>
+      <span class="section-tag">All Core + Optional + Bonus Requirements</span>
+    </div>
+
+    <table class="matrix">
+      <thead>
+        <tr>
+          <th style="width: 26%;">Requirement</th>
+          <th>Implemented Solution</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Multi-Schema SQL Design</strong></td>
+          <td>Domain-isolated PostgreSQL schemas in <code>sql/01_schema.sql</code>: <code>auth.users</code>, <code>academic.courses</code>, <code>academic.students</code> (FK <code>course_id ON DELETE RESTRICT</code>), <code>audit.student_course_audit</code>, reporting views (<code>v_student_enrollments</code>, <code>v_course_summary</code>), triggers, and indexes.</td>
+        </tr>
+        <tr>
+          <td><strong>PL/pgSQL Stored Procedures</strong></td>
+          <td><code>academic.sp_register_student</code> (validates course FK), <code>academic.sp_update_student</code> (<code>FOR UPDATE</code> locking + course reassignment), and <code>academic.sp_delete_student</code> (<code>restrict</code> vs <code>cascade</code> policies) in <code>sql/02_stored_procedures.sql</code>.</td>
+        </tr>
+        <tr>
+          <td><strong>ACID Transactions</strong></td>
+          <td>Explicit <code>asyncpg</code> transactions (<code>async with db.transaction():</code>) guarantee atomic rollback across <code>auth</code>, <code>academic</code>, and <code>audit</code> schemas on any validation or constraint failure.</td>
+        </tr>
+        <tr>
+          <td><strong>Stateless JWT RBAC</strong></td>
+          <td>Signed HS256 JWT embeds <code>sub</code>, <code>role</code> (<code>admin</code> / <code>student</code>), <code>email</code>, and <code>student_id</code> so every API request authorizes directly from token claims with zero per-request database lookups.</td>
+        </tr>
+        <tr>
+          <td><strong>Layered File Separation</strong></td>
+          <td>Clean separation across <code>app/core</code>, <code>app/db</code>, <code>app/deps</code>, <code>app/schemas</code>, <code>app/repositories</code>, <code>app/services</code>, <code>app/routers</code>, plus <code>frontend/</code>, <code>sql/</code>, <code>tests/</code>, and <code>docs/postman_collection.json</code>.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="section-head">
+      <h2>1. Role-Based Authentication Portal</h2>
+      <span class="section-tag">POST /api/auth/login</span>
+    </div>
+    <p class="lead">
+      Evaluators can sign in as either an <strong>Administrator</strong> (<code>admin@sciqus.edu</code>) for full course and student operations, or a <strong>Student</strong> (<code>aarav.sharma@sciqus.edu</code>) to verify read-only access scoped strictly to their own record.
+    </p>
+    <figure class="figure">
+      <img src="screenshots/frontend_login.png" alt="Role-based sign-in desk" style="max-height: 82mm; object-fit: contain; background: #F7F9FC;" />
+      <figcaption class="figure-cap">
+        <strong>Figure 1:</strong> Sign-in screen with quick demo accounts for Administrator and Student RBAC roles.
+      </figcaption>
+    </figure>
+
+    <div class="page-foot">
+      <span>Sciqus Backend Task — Student &amp; Course Management</span>
+      <span>Page 1 of 4</span>
+    </div>
+  </section>
+
+  <!-- PAGE 2: Administrator Registry Workspace & Live Audit Log -->
+  <section class="page">
+    <div class="section-head">
+      <h2>2. Administrator Registry Workspace &amp; Live Audit Trail</h2>
+      <span class="section-tag">academic.v_student_enrollments &amp; audit.student_course_audit</span>
+    </div>
+    <p class="lead">
+      The Administrator view connects directly to the live FastAPI + <code>asyncpg</code> backend: registering students through <code>academic.sp_register_student</code>, creating courses, filtering rosters by course code, reassigning courses, and displaying live transactional audit rows written inside PostgreSQL stored procedures.
+    </p>
+
+    <figure class="figure">
+      <img src="screenshots/frontend_admin.png" alt="Administrator registry workspace with enrolled students, course catalog, and audit trail" style="max-height: 222mm; object-fit: contain; background: #F7F9FC;" />
+      <figcaption class="figure-cap">
+        <strong>Figure 2:</strong> Live Administrator workspace showing 6 registered students across 4 courses, course-level enrollment filter pills, course catalog summary, and the transactional <code>audit.student_course_audit</code> table capturing both <code>REGISTER</code> and <code>COURSE_REASSIGN (#1 -&gt; #2)</code> operations.
+      </figcaption>
+    </figure>
+
+    <div class="page-foot">
+      <span>Sciqus Backend Task — Student &amp; Course Management</span>
+      <span>Page 2 of 4</span>
+    </div>
+  </section>
+
+  <!-- PAGE 3: Deletion Policies & Student Stateless JWT Portal -->
+  <section class="page">
+    <div class="section-head">
+      <h2>3. Student Deletion Policies (Restrict vs Cascade)</h2>
+      <span class="section-tag">DELETE /api/students/{id}?mode=restrict|cascade</span>
+    </div>
+    <p class="lead">
+      Invoking <code>academic.sp_delete_student</code> with <code>mode=restrict</code> blocks deletion with HTTP <code>409 Conflict</code> while the student is still enrolled in a course. Choosing <code>mode=cascade</code> logs detachment in <code>audit.student_course_audit</code>, deletes the student from <code>academic.students</code>, and cleans up their linked <code>auth.users</code> login atomically.
+    </p>
+    <figure class="figure">
+      <img src="screenshots/frontend_delete_policy.png" alt="Delete policy modal demonstrating HTTP 409 Restrict Deletion" style="max-height: 84mm; object-fit: contain; background: #F7F9FC;" />
+      <figcaption class="figure-cap">
+        <strong>Figure 3:</strong> Live demonstration of <code>mode=restrict</code> blocking deletion of an enrolled student (<code>Student ID 6 is currently enrolled in course ID 2</code>) alongside the atomic <code>mode=cascade</code> option.
+      </figcaption>
+    </figure>
+
+    <div class="section-head" style="margin-top: 10px;">
+      <h2>4. Student Role — Scoped Read-Only View &amp; Stateless JWT Claims</h2>
+      <span class="section-tag">GET /api/students/me (Zero DB Lookup)</span>
+    </div>
+    <p class="lead">
+      When signed in with a Student token, the backend authorizes strictly from the signed JWT claims (<code>sub</code>, <code>role</code>, <code>student_id</code>). Access to another student's ID, course rosters, or any write endpoint returns HTTP <code>403 Forbidden</code>.
+    </p>
+    <figure class="figure">
+      <img src="screenshots/frontend_student.png" alt="Student read-only view with stateless JWT RBAC claims" style="max-height: 82mm; object-fit: contain; background: #F7F9FC;" />
+      <figcaption class="figure-cap">
+        <strong>Figure 4:</strong> Student read-only enrollment view displaying personal profile, assigned course (<code>CS-301</code>), and decoded stateless JWT claims (<code>sub: "2"</code>, <code>role: "student"</code>, <code>student_id: 1</code>).
+      </figcaption>
+    </figure>
+
+    <div class="page-foot">
+      <span>Sciqus Backend Task — Student &amp; Course Management</span>
+      <span>Page 3 of 4</span>
+    </div>
+  </section>
+
+  <!-- PAGE 4: Swagger UI & Live PostgreSQL Integration Test Output -->
+  <section class="page">
+    <div class="section-head">
+      <h2>5. Interactive OpenAPI / Swagger Documentation</h2>
+      <span class="section-tag">GET /docs + docs/postman_collection.json</span>
+    </div>
+    <p class="lead">
+      All 16 async endpoints are documented with request/response Pydantic v2 schemas, JWT Bearer authentication support, and grouped by domain (Health, Authentication, Courses, Students, Audit Trail).
+    </p>
+    <figure class="figure">
+      <img src="screenshots/swagger_ui.png" alt="Swagger UI listing all REST API endpoints" style="max-height: 175mm; object-fit: contain; background: #FFFFFF;" />
+      <figcaption class="figure-cap">
+        <strong>Figure 5:</strong> FastAPI Swagger UI (<code>/docs</code>) exposing all endpoints with Bearer JWT authorization and stored-procedure mappings.
+      </figcaption>
+    </figure>
+
+    <div class="section-head" style="margin-top: 12px;">
+      <h2>6. Automated End-to-End PostgreSQL Test Verification</h2>
+      <span class="section-tag">pytest + pytest-asyncio + asyncpg</span>
+    </div>
+    <pre class="test-output">$ TEST_DATABASE_URL="postgresql://admin@127.0.0.1:5439/student_course_test" pytest -v
+tests/test_api.py::test_health_and_postgres_schemas                      <span class="pass">PASSED</span> [ 20%]
+tests/test_api.py::test_stateless_jwt_claims_and_rbac_without_db_lookup  <span class="pass">PASSED</span> [ 40%]
+tests/test_api.py::test_course_crud_and_constraints                      <span class="pass">PASSED</span> [ 60%]
+tests/test_api.py::test_student_registration_and_transaction_rollback    <span class="pass">PASSED</span> [ 80%]
+tests/test_api.py::test_student_update_reassignment_and_delete_policies  <span class="pass">PASSED</span> [100%]
+============================== <span class="pass">5 passed in 1.18s</span> ===============================</pre>
+
+    <div class="page-foot">
+      <span>Sciqus Backend Task — Student &amp; Course Management</span>
+      <span>Page 4 of 4</span>
+    </div>
+  </section>
+
+</body>
+</html>

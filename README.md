@@ -253,7 +253,10 @@ tests/test_api.py::test_student_update_reassignment_and_delete_policies PASSED  
 ### Academic Registry — Administrator Workspace
 ![Admin Workspace](docs/screenshots/frontend_admin.png)
 
-### Academic Registry — Student Role (Read-Only Scoped View)
+### Student Deletion Policies (`restrict` vs `cascade`)
+![Delete Policies](docs/screenshots/frontend_delete_policy.png)
+
+### Academic Registry — Student Role (Read-Only Scoped View & Stateless JWT Claims)
 ![Student Read-Only View](docs/screenshots/frontend_student.png)
 
-> A ready-to-import Postman collection is included at [`docs/postman_collection.json`](docs/postman_collection.json).
+> A downloadable **4-page Output Demonstration PDF** is available at [`docs/Backend_Task_Output_Demonstration.pdf`](docs/Backend_Task_Output_Demonstration.pdf), and an importable Postman collection is included at [`docs/postman_collection.json`](docs/postman_collection.json).
