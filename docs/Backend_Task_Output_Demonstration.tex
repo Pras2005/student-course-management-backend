@@ -1,0 +1,228 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[top=18mm,bottom=20mm,left=19mm,right=19mm]{geometry}
+\usepackage{newtxtext,newtxmath}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{titlesec}
+\usepackage{tikz}
+\usepackage[hidelinks,colorlinks=true,urlcolor=brandblue,linkcolor=brandblue]{hyperref}
+
+% Palette — classic, calm, high-contrast
+\definecolor{ink}{HTML}{1A1A1A}
+\definecolor{muted}{HTML}{4A4A4A}
+\definecolor{brandblue}{HTML}{1B4F9C}
+\definecolor{brandteal}{HTML}{2A7B6F}
+\definecolor{rulegray}{HTML}{CBD5E1}
+\definecolor{softbg}{HTML}{F7F9FC}
+
+\color{ink}
+\linespread{1.15}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlength{\fboxsep}{0pt}
+\setlength{\fboxrule}{0.6pt}
+
+% Clean section headings
+\titleformat{\section}
+  {\Large\bfseries\color{ink}}
+  {}{0pt}{}
+  [\vspace{2pt}{\color{rulegray}\titlerule[0.8pt]}]
+\titlespacing*{\section}{0pt}{10pt}{7pt}
+
+% Running footer
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\renewcommand{\footrule}{\hbox to\headwidth{\color{rulegray}\leaders\hrule height \footrulewidth\hfill}}
+\fancyfoot[L]{\small\color{muted}Student \& Course Management — Output Demonstration}
+\fancyfoot[R]{\small\color{muted}Page \thepage\ of \pageref{LastPage}}
+
+% Reusable framed screenshot helper
+\newcommand{\screenshotbox}[3]{%
+  \begin{center}
+    \fcolorbox{rulegray}{softbg}{%
+      \includegraphics[width=\textwidth,height=#2,keepaspectratio]{#1}%
+    }\\[4pt]
+    \begin{minipage}{0.98\textwidth}
+      \small\color{muted}\textbf{#3}
+    \end{minipage}
+  \end{center}
+}
+
+% Simple summary callout box
+\newcommand{\calloutbox}[1]{%
+  \noindent\colorbox{softbg}{%
+    \begin{minipage}{\dimexpr\textwidth-20pt\relax}
+      \vspace{8pt}\hspace{6pt}%
+      \begin{minipage}{\dimexpr\textwidth-32pt\relax}
+        #1
+      \end{minipage}%
+      \vspace{8pt}
+    \end{minipage}%
+  }%
+}
+
+\begin{document}
+
+% ============================================================================
+% PAGE 1: Overview & Sign-In Screen
+% ============================================================================
+{\LARGE\bfseries Student \& Course Management System}\\[4pt]
+{\normalsize\color{muted}Backend Task Output Demonstration \quad|\quad
+Repository: \href{https://github.com/Pras2005/student-course-management-backend}{github.com/Pras2005/student-course-management-backend}}\\[6pt]
+{\color{ink}\rule{\textwidth}{1.2pt}}
+
+\section*{Project Overview}
+This application manages students and their assigned courses using a Python (FastAPI) backend and a PostgreSQL database. It includes a clean web interface, interactive API documentation, automated tests, and load testing results.
+
+\begin{itemize}[leftmargin=18pt, itemsep=3pt, topsep=2pt]
+  \item \textbf{Database \& SQL Design:} Stores courses, students, login accounts, and change history in PostgreSQL with primary keys, unique course codes, foreign keys, and reusable stored procedures.
+  \item \textbf{Complete Student \& Course Operations:} Register students with course validation, view all students with their course details, filter students enrolled in a specific course, update or reassign courses, and delete records safely.
+  \item \textbf{Role-Based Access:} Administrators can perform all operations. Students can sign in and view only their own profile and assigned course.
+  \item \textbf{Safe Updates \& Deletions:} Database transactions roll back automatically if an error happens, preventing partial or broken records.
+\end{itemize}
+
+\section*{1. Sign-In Screen (Admin \& Student Roles)}
+Users sign in with their email and password. Demo accounts are provided right on the login screen to test both Administrator and Student access easily.
+
+\screenshotbox{screenshots/frontend_login.png}{78mm}{Figure 1: Sign-in screen with quick demo access for Administrator and Student roles.}
+
+\newpage
+
+% ============================================================================
+% PAGE 2: Administrator Dashboard & Activity History
+% ============================================================================
+\section*{2. Administrator Dashboard \& Activity History}
+Administrators can register new students, add courses, search or filter students by course, edit student details, and review a live history of registrations and course changes.
+
+\vspace{4pt}
+\screenshotbox{screenshots/frontend_admin.png}{210mm}{Figure 2: Administrator view showing student registration, course creation, the list of enrolled students with course details, the course catalog, and the live activity log at the bottom.}
+
+\newpage
+
+% ============================================================================
+% PAGE 3: Safe Deletion & Student Portal
+% ============================================================================
+\section*{3. Safe Student Deletion (Restrict vs. Cascade)}
+When deleting a student, the administrator can choose between two policies: \textbf{Restrict} blocks deletion if the student is still enrolled in a course, while \textbf{Cascade} cleanly unlinks the course, logs the change, and removes the student.
+
+\screenshotbox{screenshots/frontend_delete_policy.png}{76mm}{Figure 3: Clicking ``Delete with restrict'' safely blocks deletion and explains that the student is still enrolled in a course.}
+
+\vspace{6pt}
+\section*{4. Student Portal (Read-Only Personal View)}
+When signed in as a Student, the system checks the user's role directly from their sign-in token and allows them to view only their own profile and assigned course. Attempts to view other students or edit data are denied.
+
+\screenshotbox{screenshots/frontend_student.png}{74mm}{Figure 4: Student account view showing personal enrollment details, assigned course, and signed-in role information.}
+
+\newpage
+
+% ============================================================================
+% PAGE 4: Swagger UI & Automated Tests
+% ============================================================================
+\section*{5. Interactive API Documentation (Swagger UI)}
+All backend endpoints are automatically documented in Swagger UI (\texttt{/docs}), allowing evaluators to sign in and test every endpoint directly in the browser. A Postman collection is also included in the repository.
+
+\screenshotbox{screenshots/swagger_ui.png}{144mm}{Figure 5: Interactive Swagger UI listing all Authentication, Course, Student, and Activity Log endpoints.}
+
+\vspace{4pt}
+\section*{6. Automated Test Results}
+\calloutbox{%
+  \textbf{All 5 automated end-to-end tests passed in 1.18 seconds against a live PostgreSQL database.}\\[3pt]
+  Tests verified database setup, Admin vs.\ Student permissions, course validation, automatic rollback on errors, course reassignment, and both Restrict and Cascade deletion rules.%
+}
+
+\newpage
+
+% ============================================================================
+% PAGE 5: Performance & Speed Testing
+% ============================================================================
+\section*{7. Performance \& Speed Testing}
+To verify that the backend stays fast and reliable under real traffic, we ran an automated load test sending \textbf{2,160 simultaneous requests} to the live server and PostgreSQL database.
+
+\vspace{6pt}
+\noindent
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}ccc@{}}
+  \fcolorbox{rulegray}{softbg}{\begin{minipage}[c][17mm][c]{0.30\textwidth}\centering
+    {\LARGE\bfseries 2,160}\\[2pt]{\small\color{muted}Total Requests Tested}
+  \end{minipage}} &
+  \fcolorbox{rulegray}{softbg}{\begin{minipage}[c][17mm][c]{0.30\textwidth}\centering
+    {\LARGE\bfseries\color{brandteal} 0\%}\\[2pt]{\small\color{muted}Errors or Failed Requests}
+  \end{minipage}} &
+  \fcolorbox{rulegray}{softbg}{\begin{minipage}[c][17mm][c]{0.30\textwidth}\centering
+    {\LARGE\bfseries\color{brandblue} 532 / sec}\\[2pt]{\small\color{muted}Peak Speed Achieved}
+  \end{minipage}}
+\end{tabular*}
+
+\vspace{12pt}
+\begin{center}
+\begin{tabular}{@{}lrrrr@{}}
+  \toprule
+  \textbf{Feature Tested} & \textbf{Requests} & \textbf{Speed} & \textbf{Typical Time} & \textbf{Errors} \\
+  \midrule
+  User Role Verification (Token Check)         & 600 & \textbf{532 / sec} & 50 ms  & 0 \\
+  Student Viewing Own Profile \& Course        & 400 & \textbf{499 / sec} & 58 ms  & 0 \\
+  Listing All Courses with Student Counts      & 400 & \textbf{483 / sec} & 55 ms  & 0 \\
+  Listing All Students with Course Info        & 400 & \textbf{468 / sec} & 58 ms  & 0 \\
+  Add, Update \& Delete Student (Full Cycle)   & 360 & \textbf{370 / sec} & 134 ms & 0 \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\vspace{10pt}
+\textbf{Speed Comparison Across Features (Requests per Second)}
+
+\vspace{6pt}
+\begin{center}
+\begin{tikzpicture}[xscale=0.0175, yscale=0.82]
+  % Grid lines
+  \draw[color=rulegray, thin] (0,0.4) -- (0,5.6);
+  \foreach \x in {150,300,450} {
+    \draw[color=rulegray!60, thin] (\x,0.4) -- (\x,5.6);
+    \node[below, font=\small\color{muted}] at (\x,0.35) {\x};
+  }
+  \node[below, font=\small\color{muted}] at (0,0.35) {0};
+
+  % Bars (scale: 1 unit = 1 RPS)
+  \node[left, font=\normalsize\bfseries] at (-12,5.0) {Role Verification};
+  \fill[brandblue, rounded corners=1.5pt] (0,4.72) rectangle (532,5.28);
+  \node[right, font=\small\bfseries] at (538,5.0) {532 / sec};
+
+  \node[left, font=\normalsize] at (-12,4.0) {Student Profile Read};
+  \fill[brandblue!85, rounded corners=1.5pt] (0,3.72) rectangle (499,4.28);
+  \node[right, font=\small] at (505,4.0) {499 / sec};
+
+  \node[left, font=\normalsize] at (-12,3.0) {Course Catalog Read};
+  \fill[brandblue!70, rounded corners=1.5pt] (0,2.72) rectangle (483,3.28);
+  \node[right, font=\small] at (489,3.0) {483 / sec};
+
+  \node[left, font=\normalsize] at (-12,2.0) {Students + Courses Read};
+  \fill[brandteal, rounded corners=1.5pt] (0,1.72) rectangle (468,2.28);
+  \node[right, font=\small] at (474,2.0) {468 / sec};
+
+  \node[left, font=\normalsize] at (-12,1.0) {Add / Edit / Delete Writes};
+  \fill[brandteal!80, rounded corners=1.5pt] (0,0.72) rectangle (370,1.28);
+  \node[right, font=\small] at (376,1.0) {370 / sec};
+\end{tikzpicture}
+\end{center}
+
+\vspace{8pt}
+\calloutbox{%
+  \textbf{Summary of Results}\\[3pt]
+  \begin{itemize}[leftmargin=14pt, itemsep=2pt, topsep=2pt, partopsep=0pt]
+    \item Checking user roles directly from the sign-in token avoids extra database calls, keeping every request fast.
+    \item Database queries for courses, students, and login accounts each completed in \textbf{under 0.2 milliseconds}.
+    \item All 360 simultaneous add, update, and delete operations succeeded cleanly with \textbf{zero errors}.
+  \end{itemize}
+}
+
+\end{document}
