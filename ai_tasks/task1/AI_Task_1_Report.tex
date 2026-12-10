@@ -1,0 +1,118 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[top=14mm,bottom=16mm,left=18mm,right=18mm]{geometry}
+\usepackage{newtxtext,newtxmath}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{titlesec}
+\usepackage[hidelinks,colorlinks=true,urlcolor=brandblue,linkcolor=brandblue]{hyperref}
+
+\definecolor{ink}{HTML}{1A1A1A}
+\definecolor{muted}{HTML}{4A4A4A}
+\definecolor{brandblue}{HTML}{1B4F9C}
+\definecolor{rulegray}{HTML}{CBD5E1}
+\definecolor{softbg}{HTML}{F7F9FC}
+
+\color{ink}
+\linespread{1.08}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\setlength{\fboxsep}{0pt}
+\setlength{\fboxrule}{0.6pt}
+
+\titleformat{\section}
+  {\Large\bfseries\color{ink}}
+  {}{0pt}{}
+  [\vspace{2pt}{\color{rulegray}\titlerule[0.8pt]}]
+\titlespacing*{\section}{0pt}{10pt}{6pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\renewcommand{\footrule}{\hbox to\headwidth{\color{rulegray}\leaders\hrule height \footrulewidth\hfill}}
+\fancyfoot[L]{\small\color{muted}AI Task 1 — Industrial Machine Failure Prediction}
+\fancyfoot[R]{\small\color{muted}Page \thepage\ of \pageref{LastPage}}
+
+\begin{document}
+
+% ============================================================================
+% PAGE 1: Data Understanding & Preprocessing
+% ============================================================================
+{\LARGE\bfseries AI Task 1: Machine Failure Prediction}\\[4pt]
+{\normalsize\color{muted}Mini ML Implementation Report (Simple, Explainable Approach) \quad|\quad
+Repository: \href{https://github.com/Pras2005/sciqus-ai-ml-tasks}{github.com/Pras2005/sciqus-ai-ml-tasks}}\\[6pt]
+{\color{ink}\rule{\textwidth}{1.2pt}}
+
+\section*{1. Understanding the Data}
+The dataset contains \textbf{10,000 rows} of industrial machine operations with zero missing values and zero duplicate rows. Each row records machine type (\texttt{L}, \texttt{M}, \texttt{H}), five sensor readings (air temperature, process temperature, rotational speed, torque, and tool wear), a binary outcome column (\texttt{Target}), and a text description (\texttt{Failure Type}).
+
+Three important observations guided every decision that followed:
+\begin{itemize}[leftmargin=18pt, itemsep=3pt, topsep=2pt]
+  \item \textbf{Heavy Class Imbalance (3.39\% Failures):} Out of 10,000 operations, 9,661 are normal (\texttt{Target = 0}) and only 339 failed (\texttt{Target = 1}). A naive model that always predicts ``No Failure'' still gets \textbf{96.61\% accuracy} while missing every real breakdown. Accuracy alone is therefore misleading.
+  \item \textbf{Target Leakage in \texttt{Failure Type}:} The text column directly names the failure after it happens (e.g., \textit{Heat Dissipation Failure}, \textit{Power Failure}). Because this information is not available before a failure occurs, keeping it would create artificial near-100\% scores. \textbf{It must be dropped.}
+  \item \textbf{Minor Label Inconsistencies Spotted:} 18 rows marked \texttt{Random Failures} have \texttt{Target = 0}, and 9 rows marked \texttt{No Failure} have \texttt{Target = 1} (27 rows total, 0.27\%). We left the official \texttt{Target} untouched and flagged these rows for review with operations staff.
+\end{itemize}
+
+\section*{2. Preprocessing \& Feature Handling}
+All preprocessing was placed inside a scikit-learn \texttt{Pipeline} fitted strictly on the training set so no test information leaks into scaling or encoding:
+\begin{itemize}[leftmargin=18pt, itemsep=3pt, topsep=2pt]
+  \item \textbf{Dropped Columns:} \texttt{UDI} and \texttt{Product ID} (row identifiers, not physical signals), plus \texttt{Failure Type} (target leakage).
+  \item \textbf{Encoding \& Scaling:} One-hot encoded categorical \texttt{Type} (\texttt{L}, \texttt{M}, \texttt{H}) and standardized numeric sensors with \texttt{StandardScaler}.
+  \item \textbf{Two Simple Physical Features:} Machine failures stem from heat stress and mechanical load, so we added two plain, intuitive quantities from the existing sensors:
+    \begin{itemize}[leftmargin=16pt, itemsep=1pt, topsep=1pt]
+      \item \textbf{Temperature Difference:} $\text{Process Temp} - \text{Air Temp}$ (captures heat dissipation).
+      \item \textbf{Mechanical Power:} $\text{Torque} \times (\text{Rotational Speed} \times 2\pi / 60)$ (captures power load).
+    \end{itemize}
+  \item \textbf{Stratified Split:} 80\% training (8,000 rows) and 20\% unseen test (2,000 rows), preserving the exact 3.39\% failure rate in both sets.
+\end{itemize}
+
+\section*{3. Why We Chose Random Forest}
+Following the constraint to keep the solution simple and explainable (no deep learning, no AutoML), we compared four classic models using \textbf{5-fold stratified cross-validation} before touching the holdout test set:
+\begin{itemize}[leftmargin=18pt, itemsep=2pt, topsep=2pt]
+  \item \textbf{Dummy Baseline:} Always predicts \texttt{0} to anchor what ``96.6\% accuracy'' means in practice.
+  \item \textbf{Logistic Regression (Balanced):} Simple linear baseline. Achieved high recall (86.8\%) but very low precision (17.8\%, 273 false alarms) because machine failures follow \textit{non-linear thresholds} (for example, power failure happens when power is either too low or too high).
+  \item \textbf{Decision Tree (Depth 6, Balanced):} Captured threshold rules well (PR-AUC jumped from 0.466 to 0.808) but still produced 73 false alarms.
+  \item \textbf{Random Forest (200 Shallow Trees, Depth 10):} Chosen as the final model. Averaging shallow decision trees captures physical threshold interactions cleanly, avoids overfitting, provides transparent feature importances, and allows simple threshold tuning.
+\end{itemize}
+
+\section*{4. Model Evaluation (Unseen Test Set: 2,000 Rows, 68 Failures)}
+Because failures are rare, we evaluated every model using \textbf{Precision, Recall, F1-score, ROC-AUC, PR-AUC}, and the \textbf{Confusion Matrix}:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrrrrr@{}}
+  \toprule
+  \textbf{Model} & \textbf{Acc.} & \textbf{Prec.} & \textbf{Rec.} & \textbf{F1} & \textbf{PR-AUC} & \textbf{False Alarms} & \textbf{Missed} \\
+  \midrule
+  Dummy Baseline (Always 0)         & 0.9660 & 0.000 & 0.000 & 0.000 & 0.034 & 0   & 68 \\
+  Logistic Regression (Balanced)    & 0.8590 & 0.178 & 0.868 & 0.295 & 0.466 & 273 & 9  \\
+  Decision Tree (Depth 6, Balanced) & 0.9590 & 0.447 & 0.868 & 0.590 & 0.808 & 73  & 9  \\
+  Random Forest (Balanced)          & 0.9730 & 0.567 & 0.868 & 0.686 & 0.852 & 45  & 9  \\
+  \textbf{Random Forest (Standard)} & \textbf{0.9905} & \textbf{0.945} & \textbf{0.765} & \textbf{0.846} & \textbf{0.893} & \textbf{3} & \textbf{16} \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Threshold Tuning:} Lowering the alert threshold from 0.50 to \textbf{0.30} catches \textbf{57 of 68 failures (83.8\% recall)} with \textbf{86.4\% precision (F1 = 0.851)} and only \textbf{9 false alarms} out of 1,932 normal runs.
+
+\begin{center}
+  \fcolorbox{rulegray}{softbg}{\includegraphics[width=0.98\textwidth,height=56mm,keepaspectratio]{task1_evaluation.png}}\\[3pt]
+  {\small\color{muted}\textbf{Figure 1:} Holdout Confusion Matrix (threshold 0.30) and Random Forest Feature Importances. The two physical features (\texttt{Power [W]} and \texttt{Temp\_diff [K]}) rank \#1 and \#4.}
+\end{center}
+
+\section*{5. What I Would Improve With More Time}
+\begin{itemize}[leftmargin=18pt, itemsep=2pt, topsep=2pt]
+  \item \textbf{Cost-Based Threshold Selection:} Tune the alert threshold on a separate validation set using real factory costs (cost of a missed breakdown vs.\ cost of an inspection).
+  \item \textbf{Time-Ordered Validation:} Use time-based splits when timestamps are available, since tool wear accumulates sequentially across runs.
+  \item \textbf{Label Audit \& Probability Calibration:} Review the 27 inconsistent rows with plant engineers and calibrate predicted probabilities so risk scores reflect true failure rates.
+\end{itemize}
+
+\end{document}

@@ -275,4 +275,16 @@ Reproducible async benchmark (`python scripts/benchmark.py`) executed against a 
 
 PostgreSQL `EXPLAIN ANALYZE` execution times: `auth.users` email lookup **0.018 ms**, `academic.v_student_enrollments` course filter **0.081 ms**, `academic.v_course_summary` aggregation **0.187 ms**.
 
-> A downloadable **5-page Output Demonstration & Performance Report PDF** is available at [`docs/Backend_Task_Output_Demonstration.pdf`](docs/Backend_Task_Output_Demonstration.pdf), raw benchmark metrics at [`docs/benchmark_results.json`](docs/benchmark_results.json), and an importable Postman collection at [`docs/postman_collection.json`](docs/postman_collection.json).
+> **Complete Combined Submission PDF (Backend + AI Task 1 + AI Task 2 + Executed Notebooks):** [`docs/Sciqus_Complete_Tasks_Submission.pdf`](docs/Sciqus_Complete_Tasks_Submission.pdf)
+>
+> - Backend-only Output Demonstration PDF: [`docs/Backend_Task_Output_Demonstration.pdf`](docs/Backend_Task_Output_Demonstration.pdf)
+> - AI Task 1 & AI Task 2 Notebooks & PDFs: [`ai_tasks/task1/`](ai_tasks/task1/) and [`ai_tasks/task2/`](ai_tasks/task2/) (also mirrored in [`Pras2005/sciqus-ai-ml-tasks`](https://github.com/Pras2005/sciqus-ai-ml-tasks))
+> - Raw Load Benchmark Metrics: [`docs/benchmark_results.json`](docs/benchmark_results.json)
+> - Importable Postman Collection: [`docs/postman_collection.json`](docs/postman_collection.json)
+
+---
+
+## Included AI / ML Tasks ([`ai_tasks/`](ai_tasks/))
+
+- **AI Task 1 — Machine Failure Prediction ([`ai_tasks/task1/`](ai_tasks/task1/)):** Simple, explainable scikit-learn pipeline (`Dummy` → `LogisticRegression` → `DecisionTree` → `RandomForest`) with target-leakage removal (`Failure Type` dropped), two physics features (`Temp_diff`, `Power`), 5-fold stratified CV, and threshold tuning. Includes [`AI_Task_1_Predictive_Maintenance.ipynb`](ai_tasks/task1/AI_Task_1_Predictive_Maintenance.ipynb), [`AI_Task_1_Report.pdf`](ai_tasks/task1/AI_Task_1_Report.pdf), and [`AI_Task_1_Notebook.pdf`](ai_tasks/task1/AI_Task_1_Notebook.pdf).
+- **AI Task 2 — ML Evaluation Review & Fix ([`ai_tasks/task2/`](ai_tasks/task2/)):** Diagnostic audit exposing direct target leakage (`feature_4 = y`), 98/2 class imbalance, and pure-noise remaining features, with stratified CV and imbalance-aware metrics. Includes [`AI_Task_2_Evaluation_Improved.ipynb`](ai_tasks/task2/AI_Task_2_Evaluation_Improved.ipynb), [`AI_Task_2_Evaluation_Report.pdf`](ai_tasks/task2/AI_Task_2_Evaluation_Report.pdf), and [`AI_Task_2_Notebook.pdf`](ai_tasks/task2/AI_Task_2_Notebook.pdf).

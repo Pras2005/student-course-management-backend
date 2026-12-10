@@ -1,0 +1,124 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[top=17mm,bottom=19mm,left=19mm,right=19mm]{geometry}
+\usepackage{newtxtext,newtxmath}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{titlesec}
+\usepackage[hidelinks,colorlinks=true,urlcolor=brandblue,linkcolor=brandblue]{hyperref}
+
+\definecolor{ink}{HTML}{1A1A1A}
+\definecolor{muted}{HTML}{4A4A4A}
+\definecolor{brandblue}{HTML}{1B4F9C}
+\definecolor{rulegray}{HTML}{CBD5E1}
+\definecolor{softbg}{HTML}{F7F9FC}
+
+\color{ink}
+\linespread{1.15}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+
+\titleformat{\section}
+  {\Large\bfseries\color{ink}}
+  {}{0pt}{}
+  [\vspace{2pt}{\color{rulegray}\titlerule[0.8pt]}]
+\titlespacing*{\section}{0pt}{10pt}{6pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\renewcommand{\footrule}{\hbox to\headwidth{\color{rulegray}\leaders\hrule height \footrulewidth\hfill}}
+\fancyfoot[L]{\small\color{muted}AI Task 2 — ML Evaluation Audit \& Improvement}
+\fancyfoot[R]{\small\color{muted}Page \thepage\ of \pageref{LastPage}}
+
+\newcommand{\calloutbox}[1]{%
+  \noindent\colorbox{softbg}{%
+    \begin{minipage}{\dimexpr\textwidth-16pt\relax}
+      \vspace{7pt}\hspace{6pt}%
+      \begin{minipage}{\dimexpr\textwidth-28pt\relax}
+        #1
+      \end{minipage}%
+      \vspace{7pt}
+    \end{minipage}%
+  }%
+}
+
+\begin{document}
+
+% ============================================================================
+% PAGE 1: What Was Incorrect or Unreliable
+% ============================================================================
+{\LARGE\bfseries AI Task 2: ML Evaluation Review \& Fix}\\[4pt]
+{\normalsize\color{muted}Short Evaluation Report (1--2 Pages) \quad|\quad
+Repository: \href{https://github.com/Pras2005/sciqus-ai-ml-tasks}{github.com/Pras2005/sciqus-ai-ml-tasks}}\\[6pt]
+{\color{ink}\rule{\textwidth}{1.2pt}}
+
+\section*{1. What Was Incorrect or Unreliable in the Original Notebook}
+The provided notebook trains a Random Forest classifier on 6,000 rows and prints \textbf{\texttt{accuracy: 1.0} (100\%)}. In real-world usage, this model fails completely. Inspecting the data and code revealed \textbf{five clear problems}:
+
+\begin{enumerate}[leftmargin=18pt, itemsep=4pt, topsep=2pt]
+  \item \textbf{Direct Target Leakage (\texttt{feature\_4 = y}):} The fourth input column is literally an exact copy of the target label (\texttt{correlation = 1.0000}). Checking feature importances shows the Random Forest puts \textbf{98.05\%} of its weight on \texttt{feature\_4} alone. It simply learns ``if \texttt{feature\_4 == 1}, predict 1.'' At real prediction time, the answer is not known in advance, so this score is completely artificial.
+  \item \textbf{Severe Class Imbalance (98\% vs.\ 2\%):} Out of 6,000 rows, 5,880 belong to Class 0 (98\%) and only 120 belong to Class 1 (2\%). Measuring only \texttt{accuracy\_score} is misleading because predicting ``0'' for every single case already yields \textbf{98.0\% accuracy} while missing 100\% of positive cases.
+  \item \textbf{No Real Signal in the Remaining Features:} \texttt{feature\_1}, \texttt{feature\_2}, and \texttt{feature\_3} are generated from independent random normal distributions unrelated to \texttt{y} (correlations are \texttt{+0.0125}, \texttt{+0.0032}, and \texttt{-0.0135}, and class means are virtually identical).
+  \item \textbf{Unstratified Train/Test Split \& No Cross-Validation:} Calling \texttt{train\_test\_split} without \texttt{stratify=y} risks an uneven share of the rare 2\% positive class between training and testing, and a single split gives noisy estimates on only 24 positive test rows.
+  \item \textbf{No Baseline or Error Breakdown:} The notebook never compared against a simple baseline (\texttt{DummyClassifier}) and never printed a confusion matrix, Precision, Recall, F1-score, ROC-AUC, or PR-AUC.
+\end{enumerate}
+
+\section*{2. What Changes Were Made}
+In the updated notebook (\texttt{AI\_Task\_2\_Evaluation\_Improved.ipynb}), we kept the workflow simple and explainable while fixing every evaluation flaw:
+\begin{itemize}[leftmargin=18pt, itemsep=3pt, topsep=2pt]
+  \item \textbf{Removed the Leaking Column:} Dropped \texttt{feature\_4} before splitting or training.
+  \item \textbf{Used Stratified Splitting \& 5-Fold Cross-Validation:} Applied \texttt{stratify=y} on the 80/20 holdout split and confirmed stability with 5-fold \texttt{StratifiedKFold} cross-validation.
+  \item \textbf{Added a Majority-Class Baseline \& Simple Models:} Compared \texttt{DummyClassifier} against default Random Forest, class-balanced Random Forest, and class-balanced Logistic Regression (with \texttt{StandardScaler} inside a \texttt{Pipeline}).
+  \item \textbf{Reported Imbalance-Aware Metrics:} Replaced raw accuracy with Precision, Recall, F1-score, ROC-AUC, PR-AUC, and Confusion Matrix counts (\texttt{TP}, \texttt{FP}, \texttt{FN}).
+\end{itemize}
+
+\newpage
+
+% ============================================================================
+% PAGE 2: Realistic Results & Why These Changes Matter
+% ============================================================================
+\section*{3. Realistic Evaluation Results (After Removing Leakage)}
+Once \texttt{feature\_4} is removed, proper evaluation immediately exposes the true behavior of the data across both the 20\% holdout test set (1,200 rows, 24 positives) and 5-fold stratified cross-validation (all 6,000 rows):
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+  \toprule
+  \textbf{Model (5-Fold Stratified CV)} & \textbf{Accuracy} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} & \textbf{ROC-AUC} & \textbf{PR-AUC} \\
+  \midrule
+  Dummy Baseline (Always 0)         & 0.9800 & 0.000 & 0.000 & 0.000 & 0.500 & 0.020 \\
+  Random Forest (Default)           & 0.9800 & 0.000 & 0.000 & 0.000 & 0.571 & 0.034 \\
+  Random Forest (Balanced)          & 0.8507 & 0.021 & 0.133 & 0.036 & 0.518 & 0.029 \\
+  Logistic Regression (Balanced)    & 0.5217 & 0.021 & 0.508 & 0.041 & 0.510 & 0.025 \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Holdout Test Check (24 positive cases):}
+\begin{itemize}[leftmargin=18pt, itemsep=2pt, topsep=2pt]
+  \item \textbf{Random Forest (Default)} still reports \textbf{98.00\% accuracy}, yet caught \textbf{0 of 24 positives} (\texttt{TP = 0, FN = 24}) — behaving identically to the Dummy baseline.
+  \item \textbf{Balanced Models} force positive predictions, but precision stays at \textbf{1.3\%--2.1\%} (the 2\% random base rate) with \textbf{ROC-AUC $\approx$ 0.51} and \textbf{PR-AUC $\approx$ 0.02--0.03} — equivalent to guessing randomly.
+\end{itemize}
+
+\section*{4. Why These Changes Matter}
+\begin{itemize}[leftmargin=18pt, itemsep=4pt, topsep=2pt]
+  \item \textbf{Prevents Deploying a Broken Model:} Removing target leakage and checking feature importances stops a ``100\% accurate'' model from failing silently on day one in production.
+  \item \textbf{Exposes the Accuracy Trap on Rare Events:} Showing Confusion Matrix counts alongside Precision, Recall, F1, and PR-AUC proves why 98\% accuracy can still mean \textbf{zero useful predictions} on a 2\% minority class.
+  \item \textbf{Saves Time by Separating Data Problems from Model Problems:} Because cross-validated ROC-AUC ($\approx 0.51$) and PR-AUC ($\approx 0.02$) match random guessing across both linear and tree models, we know with certainty that \texttt{feature\_1..3} carry no predictive signal. Tuning hyperparameters or switching to complex models cannot fix missing signal.
+\end{itemize}
+
+\vspace{6pt}
+\calloutbox{%
+  \textbf{Practical Recommendation: Do Not Deploy.}\\[3pt]
+  The right engineering decision is to stop modeling on this feature set, audit the data pipeline so label columns can never leak into features, and collect genuinely informative domain features before training a new model.%
+}
+
+\end{document}

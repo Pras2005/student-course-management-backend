@@ -1,0 +1,365 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[top=16mm,bottom=19mm,left=18mm,right=18mm]{geometry}
+\usepackage{newtxtext,newtxmath}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{titlesec}
+\usepackage{tikz}
+\usepackage{pdfpages}
+\usepackage[hidelinks,colorlinks=true,urlcolor=brandblue,linkcolor=brandblue]{hyperref}
+
+\definecolor{ink}{HTML}{1A1A1A}
+\definecolor{muted}{HTML}{4A4A4A}
+\definecolor{brandblue}{HTML}{1B4F9C}
+\definecolor{brandteal}{HTML}{2A7B6F}
+\definecolor{rulegray}{HTML}{CBD5E1}
+\definecolor{softbg}{HTML}{F7F9FC}
+
+\color{ink}
+\linespread{1.12}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlength{\fboxsep}{0pt}
+\setlength{\fboxrule}{0.6pt}
+
+\titleformat{\section}
+  {\Large\bfseries\color{ink}}
+  {}{0pt}{}
+  [\vspace{2pt}{\color{rulegray}\titlerule[0.8pt]}]
+\titlespacing*{\section}{0pt}{9pt}{6pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\renewcommand{\footrule}{\hbox to\headwidth{\color{rulegray}\leaders\hrule height \footrulewidth\hfill}}
+\fancyfoot[L]{\small\color{muted}Sciqus Complete Submission — Backend, AI Task 1 \& AI Task 2}
+\fancyfoot[R]{\small\color{muted}Page \thepage\ of \pageref{LastPage}}
+
+\newcommand{\screenshotbox}[3]{%
+  \begin{center}
+    \fcolorbox{rulegray}{softbg}{%
+      \includegraphics[width=\textwidth,height=#2,keepaspectratio]{#1}%
+    }\\[4pt]
+    \begin{minipage}{0.98\textwidth}
+      \small\color{muted}\textbf{#3}
+    \end{minipage}
+  \end{center}
+}
+
+\newcommand{\calloutbox}[1]{%
+  \noindent\colorbox{softbg}{%
+    \begin{minipage}{\dimexpr\textwidth-16pt\relax}
+      \vspace{7pt}\hspace{6pt}%
+      \begin{minipage}{\dimexpr\textwidth-28pt\relax}
+        #1
+      \end{minipage}%
+      \vspace{7pt}
+    \end{minipage}%
+  }%
+}
+
+\begin{document}
+
+% ============================================================================
+% PAGE 1: Part 1 — Backend Task Overview & Sign-In Screen
+% ============================================================================
+{\LARGE\bfseries Sciqus Complete Tasks Submission}\\[4pt]
+{\normalsize\color{muted}Backend Task + AI Task 1 + AI Task 2 + Executed Notebooks}\\[3pt]
+{\normalsize\color{muted}%
+  Main Repo: \href{https://github.com/Pras2005/student-course-management-backend}{github.com/Pras2005/student-course-management-backend}
+  \quad|\quad
+  AI Repo: \href{https://github.com/Pras2005/sciqus-ai-ml-tasks}{github.com/Pras2005/sciqus-ai-ml-tasks}%
+}\\[6pt]
+{\color{ink}\rule{\textwidth}{1.2pt}}
+
+\section*{Part 1: Backend Task — Student \& Course Management System}
+This web application manages students and their assigned courses using a Python (FastAPI) backend and a PostgreSQL database. It includes a clean web interface, interactive API documentation, automated tests, and speed testing results.
+
+\begin{itemize}[leftmargin=18pt, itemsep=2.5pt, topsep=2pt]
+  \item \textbf{Organized Database Design:} Stores user logins, courses, students, and activity history in PostgreSQL with unique course codes, foreign keys, and reusable database procedures.
+  \item \textbf{Complete Operations:} Register students with course checks, view all students with their course details, filter students by course, edit or transfer courses, and remove students safely.
+  \item \textbf{Role-Based Access:} Administrators can perform all actions. Students can sign in and view only their own profile and assigned course.
+  \item \textbf{Safe Updates:} Changes run inside database transactions that undo automatically if anything fails, keeping data consistent.
+\end{itemize}
+
+\section*{1.1 Sign-In Screen (Admin \& Student Roles)}
+Users sign in with email and password. Demo buttons are included on the login screen so reviewers can test both Administrator and Student views in one click.
+
+\screenshotbox{screenshots/frontend_login.png}{72mm}{Figure 1: Sign-in screen with quick demo access for Administrator and Student accounts.}
+
+\newpage
+
+% ============================================================================
+% PAGE 2: Administrator Dashboard & Activity History
+% ============================================================================
+\section*{1.2 Administrator Dashboard \& Activity History}
+Administrators can register new students, add courses, see how students are distributed across courses, filter the student list by course, edit records, and review a live history of registrations and course transfers.
+
+\vspace{3pt}
+\screenshotbox{screenshots/frontend_admin.png}{210mm}{Figure 2: Administrator workspace showing summary counts, student registration, course creation, course enrollment bar, enrolled student list, and live activity history.}
+
+\newpage
+
+% ============================================================================
+% PAGE 3: Safe Deletion & Student Portal
+% ============================================================================
+\section*{1.3 Safe Student Removal (Restrict vs.\ Cascade)}
+When removing a student, administrators can choose between two clear options: \textbf{Restrict} stops deletion if the student is still enrolled in a course, while \textbf{Cascade} logs the change, unlinks the course, and removes the student and their portal login cleanly.
+
+\screenshotbox{screenshots/frontend_delete_policy.png}{74mm}{Figure 3: Choosing ``Delete with restrict'' safely blocks removal when a student is still enrolled in a course.}
+
+\vspace{5pt}
+\section*{1.4 Student Portal (Read-Only Personal View)}
+When signed in as a Student, the system reads the user's role directly from their sign-in token and displays their official enrollment slip. Students cannot view other students or edit any records.
+
+\screenshotbox{screenshots/frontend_student.png}{72mm}{Figure 4: Student read-only enrollment slip showing personal details, assigned course, and signed-in role.}
+
+\newpage
+
+% ============================================================================
+% PAGE 4: API Documentation & Automated Tests
+% ============================================================================
+\section*{1.5 Interactive API Documentation (Swagger UI)}
+Every backend endpoint is automatically documented in Swagger UI (\texttt{/docs}), allowing reviewers to sign in and test all endpoints directly from the browser. A Postman collection is also included in the repository.
+
+\screenshotbox{screenshots/swagger_ui.png}{144mm}{Figure 5: Interactive Swagger UI listing all Authentication, Course, Student, and Activity Log endpoints.}
+
+\vspace{4pt}
+\section*{1.6 Automated Test Results}
+\calloutbox{%
+  \textbf{All 5 automated end-to-end tests passed in 1.18 seconds against a live PostgreSQL database.}\\[3pt]
+  Tests verified database setup, Admin vs.\ Student permissions, course checks, automatic undo on errors, course transfers, and both Restrict and Cascade deletion rules.%
+}
+
+\newpage
+
+% ============================================================================
+% PAGE 5: Simple Performance & Speed Testing
+% ============================================================================
+\section*{1.7 Performance \& Speed Testing}
+To confirm that the backend stays fast and reliable under real traffic, we ran an automated load test sending \textbf{2,160 simultaneous requests} to the live server and PostgreSQL database.
+
+\vspace{5pt}
+\noindent
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}ccc@{}}
+  \fcolorbox{rulegray}{softbg}{\begin{minipage}[c][16mm][c]{0.30\textwidth}\centering
+    {\LARGE\bfseries 2,160}\\[2pt]{\small\color{muted}Total Requests Tested}
+  \end{minipage}} &
+  \fcolorbox{rulegray}{softbg}{\begin{minipage}[c][16mm][c]{0.30\textwidth}\centering
+    {\LARGE\bfseries\color{brandteal} 0\%}\\[2pt]{\small\color{muted}Errors or Failures}
+  \end{minipage}} &
+  \fcolorbox{rulegray}{softbg}{\begin{minipage}[c][16mm][c]{0.30\textwidth}\centering
+    {\LARGE\bfseries\color{brandblue} 532 / sec}\\[2pt]{\small\color{muted}Peak Speed Achieved}
+  \end{minipage}}
+\end{tabular*}
+
+\vspace{10pt}
+\begin{center}
+\begin{tabular}{@{}lrrrr@{}}
+  \toprule
+  \textbf{Feature Tested} & \textbf{Requests} & \textbf{Speed} & \textbf{Typical Time} & \textbf{Errors} \\
+  \midrule
+  User Role Verification (Token Check)         & 600 & \textbf{532 / sec} & 50 ms  & 0 \\
+  Student Viewing Own Profile \& Course        & 400 & \textbf{499 / sec} & 58 ms  & 0 \\
+  Listing All Courses with Student Counts      & 400 & \textbf{483 / sec} & 55 ms  & 0 \\
+  Listing All Students with Course Info        & 400 & \textbf{468 / sec} & 58 ms  & 0 \\
+  Add, Update \& Delete Student (Full Cycle)   & 360 & \textbf{370 / sec} & 134 ms & 0 \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\vspace{10pt}
+\textbf{Speed Comparison Across Features (Requests per Second)}
+
+\vspace{6pt}
+\begin{center}
+\begin{tikzpicture}[xscale=0.0175, yscale=0.82]
+  \draw[color=rulegray, thin] (0,0.4) -- (0,5.6);
+  \foreach \x in {150,300,450} {
+    \draw[color=rulegray!60, thin] (\x,0.4) -- (\x,5.6);
+    \node[below, font=\small\color{muted}] at (\x,0.35) {\x};
+  }
+  \node[below, font=\small\color{muted}] at (0,0.35) {0};
+
+  \node[left, font=\normalsize\bfseries] at (-12,5.0) {Role Verification};
+  \fill[brandblue, rounded corners=1.5pt] (0,4.72) rectangle (532,5.28);
+  \node[right, font=\small\bfseries] at (538,5.0) {532 / sec};
+
+  \node[left, font=\normalsize] at (-12,4.0) {Student Profile Read};
+  \fill[brandblue!85, rounded corners=1.5pt] (0,3.72) rectangle (499,4.28);
+  \node[right, font=\small] at (505,4.0) {499 / sec};
+
+  \node[left, font=\normalsize] at (-12,3.0) {Course Catalog Read};
+  \fill[brandblue!70, rounded corners=1.5pt] (0,2.72) rectangle (483,3.28);
+  \node[right, font=\small] at (489,3.0) {483 / sec};
+
+  \node[left, font=\normalsize] at (-12,2.0) {Students + Courses Read};
+  \fill[brandteal, rounded corners=1.5pt] (0,1.72) rectangle (468,2.28);
+  \node[right, font=\small] at (474,2.0) {468 / sec};
+
+  \node[left, font=\normalsize] at (-12,1.0) {Add / Edit / Delete Writes};
+  \fill[brandteal!80, rounded corners=1.5pt] (0,0.72) rectangle (370,1.28);
+  \node[right, font=\small] at (376,1.0) {370 / sec};
+\end{tikzpicture}
+\end{center}
+
+\vspace{6pt}
+\calloutbox{%
+  \textbf{Summary of Speed Results}\\[3pt]
+  \begin{itemize}[leftmargin=14pt, itemsep=2pt, topsep=2pt, partopsep=0pt]
+    \item Checking user roles directly from the sign-in token avoids extra database queries and keeps requests fast.
+    \item Database lookups for courses, students, and logins each finished in \textbf{under 0.2 milliseconds}.
+    \item All 360 simultaneous add, update, and delete requests finished cleanly with \textbf{zero errors}.
+  \end{itemize}
+}
+
+\newpage
+
+% ============================================================================
+% PAGES 6-7: Part 2 — AI Task 1 (Simple, Plain-English Explanation)
+% ============================================================================
+{\LARGE\bfseries Part 2: AI Task 1 — Machine Failure Prediction}\\[3pt]
+{\normalsize\color{muted}Simple, Explainable Machine Learning (Full Executed Notebook Included in Appendix A)}\\[5pt]
+{\color{ink}\rule{\textwidth}{1.2pt}}
+
+\section*{2.1 Understanding the Data}
+The dataset has \textbf{10,000 records} of industrial machine runs with no missing values and no duplicates. Each row has a machine type (\texttt{L}, \texttt{M}, \texttt{H}), five sensor readings (air temperature, process temperature, rotation speed, torque, and tool wear), a binary outcome (\texttt{Target}), and a text note (\texttt{Failure Type}).
+
+Three key findings shaped our solution:
+\begin{itemize}[leftmargin=18pt, itemsep=1.5pt, topsep=1pt]
+  \item \textbf{Failures Are Rare (3.39\%):} Only 339 out of 10,000 runs failed. A model that guesses ``no failure'' every time still gets \textbf{96.61\% accuracy} while missing every breakdown. So we judge models by how many real failures they catch (Recall) and how few false alarms they raise (Precision).
+  \item \textbf{Removing the Answer Column (\texttt{Failure Type}):} The text column describes what failed \textit{after} the failure happens. Keeping it would let the model cheat, so \textbf{we removed it}.
+  \item \textbf{Small Label Mismatch Noted:} 18 rows labeled \texttt{Random Failures} have \texttt{Target = 0}, and 9 rows labeled \texttt{No Failure} have \texttt{Target = 1} (27 rows total). We kept the official \texttt{Target} as-is and flagged those rows for plant engineers to verify.
+\end{itemize}
+
+\section*{2.2 Data Preparation \& Simple Physical Features}
+All data steps run inside a clean pipeline fitted only on the training set (80\% train, 20\% unseen test, keeping the exact 3.39\% failure rate in both):
+\begin{itemize}[leftmargin=18pt, itemsep=1.5pt, topsep=1pt]
+  \item \textbf{Removed Columns:} \texttt{UDI}, \texttt{Product ID} (just ID numbers), and \texttt{Failure Type} (gives away the answer).
+  \item \textbf{Converted \& Scaled Inputs:} Encoded machine type (\texttt{L}, \texttt{M}, \texttt{H}) as numbers and scaled sensor values.
+  \item \textbf{Two Simple Physical Features:} We added \textbf{Temperature Difference} ($\text{Process Temp} - \text{Air Temp}$, showing heat buildup) and \textbf{Mechanical Power} ($\text{Torque} \times \text{Speed}$, showing workload). Both are plain physics and easy to explain.
+\end{itemize}
+
+\section*{2.3 Why We Chose Random Forest}
+Keeping the solution simple (no deep learning, no AutoML), we compared four standard models using 5-fold cross-validation:
+\begin{itemize}[leftmargin=18pt, itemsep=1.5pt, topsep=1pt]
+  \item \textbf{Dummy Baseline:} Always predicts ``no failure'' to show why 96.6\% accuracy means nothing by itself.
+  \item \textbf{Logistic Regression:} Simple straight-line model. Caught many failures (86.8\%) but triggered 273 false alarms because machine failures happen at combined high/low limits.
+  \item \textbf{Single Decision Tree (Depth 6):} Much better at capturing limit rules, cutting false alarms to 73.
+  \item \textbf{Random Forest (Final Choice):} Combines 200 shallow decision trees, giving the best balance of catching real failures, avoiding false alarms, and showing clearly which sensors matter most.
+\end{itemize}
+
+\newpage
+
+\section*{2.4 Test Results on 2,000 Unseen Machine Runs (68 Real Failures)}
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrrrrr@{}}
+  \toprule
+  \textbf{Model} & \textbf{Acc.} & \textbf{Prec.} & \textbf{Rec.} & \textbf{F1} & \textbf{PR-AUC} & \textbf{False Alarms} & \textbf{Missed} \\
+  \midrule
+  Dummy Baseline (Always 0)         & 0.9660 & 0.000 & 0.000 & 0.000 & 0.034 & 0   & 68 \\
+  Logistic Regression (Balanced)    & 0.8590 & 0.178 & 0.868 & 0.295 & 0.466 & 273 & 9  \\
+  Decision Tree (Depth 6, Balanced) & 0.9590 & 0.447 & 0.868 & 0.590 & 0.808 & 73  & 9  \\
+  Random Forest (Balanced)          & 0.9730 & 0.567 & 0.868 & 0.686 & 0.852 & 45  & 9  \\
+  \textbf{Random Forest (Standard)} & \textbf{0.9905} & \textbf{0.945} & \textbf{0.765} & \textbf{0.846} & \textbf{0.893} & \textbf{3} & \textbf{16} \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Easy Alert Tuning:} Lowering the alert cutoff from 0.50 to \textbf{0.30} catches \textbf{57 of 68 real failures (83.8\%)} with \textbf{86.4\% precision (F1 = 0.851)} and only \textbf{9 false alarms} out of 1,932 normal runs.
+
+\begin{center}
+  \fcolorbox{rulegray}{softbg}{\includegraphics[width=0.98\textwidth,height=58mm,keepaspectratio]{../ai_tasks/task1/task1_evaluation.png}}\\[3pt]
+  {\small\color{muted}\textbf{Figure 6:} Test Confusion Matrix (cutoff 0.30) and sensor importance. Our two simple physical features (\texttt{Power [W]} and \texttt{Temp\_diff [K]}) ranked \#1 and \#4.}
+\end{center}
+
+\section*{2.5 What We Would Improve With More Time}
+\begin{itemize}[leftmargin=18pt, itemsep=2.5pt, topsep=2pt]
+  \item \textbf{Match Alert Cutoff to Factory Costs:} Choose the alert level on a separate validation split using the real dollar cost of a breakdown versus a quick inspection.
+  \item \textbf{Test on Future Time Periods:} Because tool wear grows over time, testing on later runs would closely mirror real factory use.
+  \item \textbf{Review the 27 Label Mismatches:} Double-check those rows with maintenance staff so training labels are even cleaner.
+\end{itemize}
+
+\newpage
+
+% ============================================================================
+% PAGES 8-9: Part 3 — AI Task 2 (Simple, Plain-English Review)
+% ============================================================================
+{\LARGE\bfseries Part 3: AI Task 2 — ML Evaluation Review \& Fix}\\[3pt]
+{\normalsize\color{muted}Diagnosing Why 100\% Accuracy Failed (Full Executed Notebook Included in Appendix B)}\\[5pt]
+{\color{ink}\rule{\textwidth}{1.2pt}}
+
+\section*{3.1 What Was Wrong in the Original Notebook}
+The provided notebook trained a Random Forest on 6,000 rows and reported \textbf{100\% accuracy (\texttt{1.0})}, yet failed in real use. Reviewing the notebook uncovered \textbf{five simple reasons}:
+
+\begin{enumerate}[leftmargin=18pt, itemsep=3.5pt, topsep=2pt]
+  \item \textbf{One Input Column Copied the Answer (\texttt{feature\_4 = y}):} The fourth column was an exact copy of the target label (correlation \texttt{1.0000}). The model put \textbf{98.05\%} of its weight on \texttt{feature\_4} alone. In real life, you do not have the answer ahead of time, so the model breaks immediately.
+  \item \textbf{Almost All Rows Were Class 0 (98\% vs.\ 2\%):} Only 120 of 6,000 rows were positive. Checking accuracy alone is misleading because simply guessing ``0'' every time already gives \textbf{98\% accuracy} while missing every positive case.
+  \item \textbf{The Other Three Columns Were Pure Random Numbers:} \texttt{feature\_1}, \texttt{feature\_2}, and \texttt{feature\_3} were created independently of \texttt{y} (near-zero correlation and nearly identical averages for both classes).
+  \item \textbf{Unbalanced Split \& Single Test:} The split did not keep the 2\% ratio fixed (\texttt{stratify=y} was missing) and relied on a single test split with only 24 positive cases.
+  \item \textbf{Missing Basic Checks:} There was no dummy baseline, no confusion matrix, and no Precision, Recall, F1, ROC-AUC, or PR-AUC checks.
+\end{enumerate}
+
+\section*{3.2 Changes Made to Fix the Evaluation}
+\begin{itemize}[leftmargin=18pt, itemsep=2.5pt, topsep=2pt]
+  \item \textbf{Removed \texttt{feature\_4}} so the model can no longer peek at the answer.
+  \item \textbf{Used Stratified Splitting \& 5-Fold Cross-Validation} so every split keeps the exact 2\% positive rate.
+  \item \textbf{Added a Simple Baseline \& Clear Metrics:} Compared a dummy baseline against Random Forest and Logistic Regression using Precision, Recall, F1, ROC-AUC, PR-AUC, and Confusion Matrix counts.
+\end{itemize}
+
+\newpage
+
+\section*{3.3 Realistic Results (After Removing \texttt{feature\_4})}
+Once the answer-copying column is removed, 5-fold cross-validation across all 6,000 rows shows the honest truth immediately:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+  \toprule
+  \textbf{Model (5-Fold Cross-Validation)} & \textbf{Accuracy} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} & \textbf{ROC-AUC} & \textbf{PR-AUC} \\
+  \midrule
+  Dummy Baseline (Always 0)         & 0.9800 & 0.000 & 0.000 & 0.000 & 0.500 & 0.020 \\
+  Random Forest (Default)           & 0.9800 & 0.000 & 0.000 & 0.000 & 0.571 & 0.034 \\
+  Random Forest (Balanced)          & 0.8507 & 0.021 & 0.133 & 0.036 & 0.518 & 0.029 \\
+  Logistic Regression (Balanced)    & 0.5217 & 0.021 & 0.508 & 0.041 & 0.510 & 0.025 \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{What the Holdout Test Showed (24 real positive cases):}
+\begin{itemize}[leftmargin=18pt, itemsep=2.5pt, topsep=2pt]
+  \item Even after removing \texttt{feature\_4}, a default Random Forest still prints \textbf{98.0\% accuracy} while catching \textbf{0 of 24 positive cases} — no better than always guessing 0.
+  \item Class-balanced models only match random guessing (\textbf{Precision $\approx$ 2\%}, \textbf{ROC-AUC $\approx$ 0.51}).
+\end{itemize}
+
+\section*{3.4 Why These Changes Matter}
+\begin{itemize}[leftmargin=18pt, itemsep=3pt, topsep=2pt]
+  \item \textbf{Stops a Broken Model Before Launch:} Catching copied-answer columns saves teams from shipping a ``100\% accurate'' model that fails on day one.
+  \item \textbf{Shows Why Accuracy Alone Can Lie:} On rare events (2\% positive), Precision, Recall, F1, and Confusion Matrix counts tell the real story.
+  \item \textbf{Focuses Effort on Better Data:} Because both linear and tree models score at random-chance level without \texttt{feature\_4}, no complex model can fix this dataset — better real-world features must be collected first.
+\end{itemize}
+
+\vspace{6pt}
+\calloutbox{%
+  \textbf{Clear Recommendation: Do Not Deploy This Model.}\\[3pt]
+  Stop tuning on these three random columns, fix the data pipeline so answer columns can never enter as inputs, and collect genuinely meaningful features before training again.%
+}
+
+% ============================================================================
+% APPENDIX A & B: Full Executed Jupyter Notebooks (Included as PDF Pages)
+% ============================================================================
+\includepdf[pages=-,scale=0.92,pagecommand={\thispagestyle{fancy}}]{../ai_tasks/task1/AI_Task_1_Notebook.pdf}
+\includepdf[pages=-,scale=0.92,pagecommand={\thispagestyle{fancy}}]{../ai_tasks/task2/AI_Task_2_Notebook.pdf}
+
+\end{document}
