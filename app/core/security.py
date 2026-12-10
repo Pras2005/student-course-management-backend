@@ -10,6 +10,7 @@ import jwt
 
 from app.core.config import Settings
 from app.core.exceptions import UnauthorizedError
+from app.core.roles import Role
 
 PBKDF2_ITERATIONS = 120_000
 
@@ -50,14 +51,17 @@ def create_access_token(
     user_id: int,
     email: str,
     role: str,
+    student_id: int | None,
     settings: Settings,
 ) -> tuple[str, int]:
+    """Mint a signed stateless JWT containing sub, role, email, and student_id claims."""
     now = datetime.now(timezone.utc)
     expires_in = settings.jwt_expire_minutes * 60
-    payload = {
+    payload: dict[str, Any] = {
         "sub": str(user_id),
-        "email": email,
         "role": role,
+        "email": email,
+        "student_id": student_id,
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(seconds=expires_in)).timestamp()),
     }
@@ -66,13 +70,26 @@ def create_access_token(
 
 
 def decode_access_token(token: str, settings: Settings) -> dict[str, Any]:
+    """Verify JWT signature, expiry, and mandatory RBAC claims without DB lookups."""
     try:
-        return jwt.decode(
+        payload = jwt.decode(
             token,
             settings.jwt_secret,
             algorithms=[settings.jwt_algorithm],
+            options={"require": ["sub", "role", "email", "exp"]},
         )
     except jwt.ExpiredSignatureError as exc:
         raise UnauthorizedError("Access token has expired. Sign in again.") from exc
     except jwt.InvalidTokenError as exc:
         raise UnauthorizedError("Invalid authentication token.") from exc
+
+    role = payload.get("role")
+    if role not in (Role.ADMIN.value, Role.STUDENT.value):
+        raise UnauthorizedError("Token contains an unrecognized role claim.")
+
+    try:
+        int(payload["sub"])
+    except (TypeError, ValueError) as exc:
+        raise UnauthorizedError("Token subject claim is malformed.") from exc
+
+    return payload

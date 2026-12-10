@@ -5,25 +5,24 @@ from typing import Any
 
 import asyncpg
 
-STUDENT_JOIN_SELECT = """
-SELECT s.student_id,
-       s.user_id,
-       s.first_name,
-       s.last_name,
-       s.email,
-       COALESCE(s.phone, '') AS phone,
-       s.enrollment_date,
-       s.status,
-       s.course_id,
-       s.created_at,
-       s.updated_at,
-       c.course_name,
-       c.course_code,
-       c.course_duration,
-       c.duration_unit,
-       COALESCE(c.description, '') AS course_description
-  FROM students s
-  LEFT JOIN courses c ON c.course_id = s.course_id
+STUDENT_VIEW_SELECT = """
+SELECT student_id,
+       user_id,
+       first_name,
+       last_name,
+       email,
+       phone,
+       enrollment_date,
+       status,
+       course_id,
+       created_at,
+       updated_at,
+       course_name,
+       course_code,
+       course_duration,
+       duration_unit,
+       course_description
+  FROM academic.v_student_enrollments
 """
 
 
@@ -69,38 +68,38 @@ class StudentRepository:
 
         if course_id is not None:
             params.append(course_id)
-            clauses.append(f"s.course_id = ${len(params)}")
+            clauses.append(f"course_id = ${len(params)}")
         if status is not None:
             params.append(status)
-            clauses.append(f"s.status = ${len(params)}")
+            clauses.append(f"status = ${len(params)}")
         if search:
             params.append(f"%{search.strip()}%")
             idx = len(params)
             clauses.append(
-                f"(s.first_name ILIKE ${idx} OR s.last_name ILIKE ${idx} "
-                f"OR (s.first_name || ' ' || s.last_name) ILIKE ${idx} "
-                f"OR s.email ILIKE ${idx} OR c.course_code ILIKE ${idx})"
+                f"(first_name ILIKE ${idx} OR last_name ILIKE ${idx} "
+                f"OR (first_name || ' ' || last_name) ILIKE ${idx} "
+                f"OR email ILIKE ${idx} OR course_code ILIKE ${idx})"
             )
 
         where_sql = f" WHERE {' AND '.join(clauses)}" if clauses else ""
-        sql = f"{STUDENT_JOIN_SELECT}{where_sql} ORDER BY s.student_id DESC"
+        sql = f"{STUDENT_VIEW_SELECT}{where_sql} ORDER BY student_id DESC"
         rows = await conn.fetch(sql, *params)
         return [_format_student_row(r) for r in rows]
 
     @staticmethod
     async def get_by_id(conn: asyncpg.Connection, student_id: int) -> dict[str, Any] | None:
-        row = await conn.fetchrow(f"{STUDENT_JOIN_SELECT} WHERE s.student_id = $1", student_id)
+        row = await conn.fetchrow(f"{STUDENT_VIEW_SELECT} WHERE student_id = $1", student_id)
         return _format_student_row(row) if row else None
 
     @staticmethod
     async def get_by_user_id(conn: asyncpg.Connection, user_id: int) -> dict[str, Any] | None:
-        row = await conn.fetchrow(f"{STUDENT_JOIN_SELECT} WHERE s.user_id = $1", user_id)
+        row = await conn.fetchrow(f"{STUDENT_VIEW_SELECT} WHERE user_id = $1", user_id)
         return _format_student_row(row) if row else None
 
     @staticmethod
     async def list_by_course(conn: asyncpg.Connection, course_id: int) -> list[dict[str, Any]]:
         rows = await conn.fetch(
-            f"{STUDENT_JOIN_SELECT} WHERE s.course_id = $1 ORDER BY s.student_id ASC",
+            f"{STUDENT_VIEW_SELECT} WHERE course_id = $1 ORDER BY student_id ASC",
             course_id,
         )
         return [_format_student_row(r) for r in rows]
@@ -119,10 +118,10 @@ class StudentRepository:
         user_id: int | None,
         actor: str,
     ) -> int:
-        """Invoke PL/pgSQL stored procedure sp_register_student inside active transaction."""
+        """Invoke academic.sp_register_student inside the active transaction."""
         return await conn.fetchval(
             """
-            SELECT sp_register_student($1, $2, $3, $4, $5, $6, $7, $8, $9)
+            SELECT academic.sp_register_student($1, $2, $3, $4, $5, $6, $7, $8, $9)
             """,
             first_name,
             last_name,
@@ -149,11 +148,11 @@ class StudentRepository:
         update_course: bool,
         actor: str,
     ) -> bool:
-        """Invoke PL/pgSQL stored procedure sp_update_student inside active transaction."""
+        """Invoke academic.sp_update_student inside the active transaction."""
         return bool(
             await conn.fetchval(
                 """
-                SELECT sp_update_student($1, $2, $3, $4, $5, $6, $7, $8, $9)
+                SELECT academic.sp_update_student($1, $2, $3, $4, $5, $6, $7, $8, $9)
                 """,
                 student_id,
                 first_name,
@@ -175,11 +174,11 @@ class StudentRepository:
         mode: str,
         actor: str,
     ) -> dict[str, Any]:
-        """Invoke PL/pgSQL stored procedure sp_delete_student (restrict or cascade)."""
+        """Invoke academic.sp_delete_student (restrict or cascade policy)."""
         row = await conn.fetchrow(
             """
             SELECT deleted_student_id, detached_course_id, removed_user_id
-              FROM sp_delete_student($1, $2, $3)
+              FROM academic.sp_delete_student($1, $2, $3)
             """,
             student_id,
             mode,

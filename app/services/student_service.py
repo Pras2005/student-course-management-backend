@@ -8,6 +8,7 @@ from app.core.security import hash_password
 from app.db.pool import DatabasePool
 from app.repositories.auth_repo import AuthRepository
 from app.repositories.student_repo import StudentRepository
+from app.schemas.auth import CurrentUser
 from app.schemas.student import StudentCreate, StudentDeleteResult, StudentUpdate
 
 
@@ -19,10 +20,10 @@ class StudentService:
         *,
         actor: str,
     ) -> dict[str, Any]:
-        """Register student (and optional portal user) inside a single atomic transaction.
+        """Register student (and optional auth.users login) inside one atomic transaction.
 
-        If course validation inside sp_register_student fails, PostgreSQL automatically
-        rolls back both the student insert and any newly created portal user account.
+        If course validation inside academic.sp_register_student fails, PostgreSQL
+        automatically rolls back both the student insert and any created auth.users row.
         """
         async with db.transaction() as conn:
             user_id: int | None = None
@@ -52,15 +53,15 @@ class StudentService:
     @staticmethod
     async def list_students(
         db: DatabasePool,
-        current_user: dict[str, Any],
+        current_user: CurrentUser,
         *,
         course_id: int | None = None,
         status: str | None = None,
         search: str | None = None,
     ) -> list[dict[str, Any]]:
         async with db.connection() as conn:
-            if current_user["role"] == Role.STUDENT.value:
-                own = await StudentRepository.get_by_user_id(conn, current_user["user_id"])
+            if current_user.role == Role.STUDENT.value:
+                own = await StudentRepository.get_by_user_id(conn, current_user.user_id)
                 return [own] if own else []
             return await StudentRepository.list_students(
                 conn,
@@ -70,9 +71,12 @@ class StudentService:
             )
 
     @staticmethod
-    async def get_my_profile(db: DatabasePool, current_user: dict[str, Any]) -> dict[str, Any]:
+    async def get_my_profile(db: DatabasePool, current_user: CurrentUser) -> dict[str, Any]:
         async with db.connection() as conn:
-            student = await StudentRepository.get_by_user_id(conn, current_user["user_id"])
+            if current_user.student_id is not None:
+                student = await StudentRepository.get_by_id(conn, current_user.student_id)
+            else:
+                student = await StudentRepository.get_by_user_id(conn, current_user.user_id)
         if student is None:
             raise NotFoundError(
                 "No student profile is linked to this account.",
@@ -84,10 +88,10 @@ class StudentService:
     async def get_student(
         db: DatabasePool,
         student_id: int,
-        current_user: dict[str, Any],
+        current_user: CurrentUser,
     ) -> dict[str, Any]:
-        if current_user["role"] == Role.STUDENT.value:
-            if current_user.get("student_id") != student_id:
+        if current_user.role == Role.STUDENT.value:
+            if current_user.student_id != student_id:
                 raise ForbiddenError("Students can only view their own profile and course details.")
 
         async with db.connection() as conn:

@@ -17,6 +17,12 @@ class UserProfile(BaseModel):
     student_id: int | None = None
 
 
+class CurrentUser(UserProfile):
+    """Stateless authenticated principal hydrated directly from verified JWT claims."""
+
+    sub: str
+
+
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"

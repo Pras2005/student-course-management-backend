@@ -25,6 +25,7 @@ class AuthService:
             user_id=user["user_id"],
             email=user["email"],
             role=user["role"],
+            student_id=user["student_id"],
             settings=settings,
         )
         return TokenResponse(

@@ -19,7 +19,7 @@ class AuditRepository:
                    performed_by,
                    COALESCE(details, '') AS details,
                    created_at
-              FROM student_course_audit
+              FROM audit.student_course_audit
              ORDER BY audit_id DESC
              LIMIT $1
             """,

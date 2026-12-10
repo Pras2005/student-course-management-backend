@@ -47,12 +47,11 @@ DEMO_STUDENTS = [
 
 
 async def seed_demo_data(db: DatabasePool) -> None:
-    """Idempotently seed default admin, sample courses, and student accounts."""
+    """Idempotently seed auth.users, academic.courses, and academic.students."""
     async with db.transaction() as conn:
-        # 1. Admin account
         await conn.execute(
             """
-            INSERT INTO users (email, password_hash, role)
+            INSERT INTO auth.users (email, password_hash, role)
             VALUES ($1, $2, $3)
             ON CONFLICT (email) DO NOTHING
             """,
@@ -61,11 +60,10 @@ async def seed_demo_data(db: DatabasePool) -> None:
             Role.ADMIN.value,
         )
 
-        # 2. Sample courses
         for name, code, duration, unit, description in DEMO_COURSES:
             await conn.execute(
                 """
-                INSERT INTO courses (course_name, course_code, course_duration, duration_unit, description)
+                INSERT INTO academic.courses (course_name, course_code, course_duration, duration_unit, description)
                 VALUES ($1, $2, $3, $4, $5)
                 ON CONFLICT (course_code) DO NOTHING
                 """,
@@ -76,18 +74,17 @@ async def seed_demo_data(db: DatabasePool) -> None:
                 description,
             )
 
-        # Only seed sample students if the students table is empty
-        existing_students = await conn.fetchval("SELECT COUNT(*) FROM students")
+        existing_students = await conn.fetchval("SELECT COUNT(*) FROM academic.students")
         if existing_students and existing_students > 0:
             return
 
-        course_rows = await conn.fetch("SELECT course_id, course_code FROM courses")
+        course_rows = await conn.fetch("SELECT course_id, course_code FROM academic.courses")
         course_map = {row["course_code"]: row["course_id"] for row in course_rows}
 
         for first_name, last_name, email, phone, course_code, enrolled_on, status_val in DEMO_STUDENTS:
             user_id = await conn.fetchval(
                 """
-                INSERT INTO users (email, password_hash, role)
+                INSERT INTO auth.users (email, password_hash, role)
                 VALUES ($1, $2, $3)
                 ON CONFLICT (email) DO UPDATE SET email = EXCLUDED.email
                 RETURNING user_id
@@ -100,7 +97,7 @@ async def seed_demo_data(db: DatabasePool) -> None:
             course_id = course_map.get(course_code)
             await conn.fetchval(
                 """
-                SELECT sp_register_student($1, $2, $3, $4, $5, $6, $7, $8, $9)
+                SELECT academic.sp_register_student($1, $2, $3, $4, $5, $6, $7, $8, $9)
                 """,
                 first_name,
                 last_name,

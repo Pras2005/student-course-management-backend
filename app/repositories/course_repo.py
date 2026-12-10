@@ -16,39 +16,21 @@ class CourseRepository:
             pattern = f"%{search.strip()}%"
             rows = await conn.fetch(
                 """
-                SELECT c.course_id,
-                       c.course_name,
-                       c.course_code,
-                       c.course_duration,
-                       c.duration_unit,
-                       COALESCE(c.description, '') AS description,
-                       COUNT(s.student_id)::INT    AS enrolled_students,
-                       c.created_at,
-                       c.updated_at
-                  FROM courses c
-                  LEFT JOIN students s ON s.course_id = c.course_id
-                 WHERE c.course_name ILIKE $1 OR c.course_code ILIKE $1
-                 GROUP BY c.course_id
-                 ORDER BY c.course_id ASC
+                SELECT course_id, course_name, course_code, course_duration,
+                       duration_unit, description, enrolled_students, created_at, updated_at
+                  FROM academic.v_course_summary
+                 WHERE course_name ILIKE $1 OR course_code ILIKE $1
+                 ORDER BY course_id ASC
                 """,
                 pattern,
             )
         else:
             rows = await conn.fetch(
                 """
-                SELECT c.course_id,
-                       c.course_name,
-                       c.course_code,
-                       c.course_duration,
-                       c.duration_unit,
-                       COALESCE(c.description, '') AS description,
-                       COUNT(s.student_id)::INT    AS enrolled_students,
-                       c.created_at,
-                       c.updated_at
-                  FROM courses c
-                  LEFT JOIN students s ON s.course_id = c.course_id
-                 GROUP BY c.course_id
-                 ORDER BY c.course_id ASC
+                SELECT course_id, course_name, course_code, course_duration,
+                       duration_unit, description, enrolled_students, created_at, updated_at
+                  FROM academic.v_course_summary
+                 ORDER BY course_id ASC
                 """
             )
         return [dict(r) for r in rows]
@@ -57,19 +39,10 @@ class CourseRepository:
     async def get_by_id(conn: asyncpg.Connection, course_id: int) -> dict[str, Any] | None:
         row = await conn.fetchrow(
             """
-            SELECT c.course_id,
-                   c.course_name,
-                   c.course_code,
-                   c.course_duration,
-                   c.duration_unit,
-                   COALESCE(c.description, '') AS description,
-                   COUNT(s.student_id)::INT    AS enrolled_students,
-                   c.created_at,
-                   c.updated_at
-              FROM courses c
-              LEFT JOIN students s ON s.course_id = c.course_id
-             WHERE c.course_id = $1
-             GROUP BY c.course_id
+            SELECT course_id, course_name, course_code, course_duration,
+                   duration_unit, description, enrolled_students, created_at, updated_at
+              FROM academic.v_course_summary
+             WHERE course_id = $1
             """,
             course_id,
         )
@@ -79,7 +52,7 @@ class CourseRepository:
     async def exists(conn: asyncpg.Connection, course_id: int) -> bool:
         return bool(
             await conn.fetchval(
-                "SELECT EXISTS(SELECT 1 FROM courses WHERE course_id = $1)",
+                "SELECT EXISTS(SELECT 1 FROM academic.courses WHERE course_id = $1)",
                 course_id,
             )
         )
@@ -96,7 +69,7 @@ class CourseRepository:
     ) -> int:
         return await conn.fetchval(
             """
-            INSERT INTO courses (course_name, course_code, course_duration, duration_unit, description)
+            INSERT INTO academic.courses (course_name, course_code, course_duration, duration_unit, description)
             VALUES ($1, $2, $3, $4, $5)
             RETURNING course_id
             """,
@@ -120,13 +93,12 @@ class CourseRepository:
     ) -> bool:
         updated_id = await conn.fetchval(
             """
-            UPDATE courses
+            UPDATE academic.courses
                SET course_name     = COALESCE($2, course_name),
                    course_code     = COALESCE($3, course_code),
                    course_duration = COALESCE($4, course_duration),
                    duration_unit   = COALESCE($5, duration_unit),
-                   description     = COALESCE($6, description),
-                   updated_at      = CURRENT_TIMESTAMP
+                   description     = COALESCE($6, description)
              WHERE course_id = $1
             RETURNING course_id
             """,
@@ -142,7 +114,7 @@ class CourseRepository:
     @staticmethod
     async def delete(conn: asyncpg.Connection, course_id: int) -> bool:
         deleted_id = await conn.fetchval(
-            "DELETE FROM courses WHERE course_id = $1 RETURNING course_id",
+            "DELETE FROM academic.courses WHERE course_id = $1 RETURNING course_id",
             course_id,
         )
         return deleted_id is not None

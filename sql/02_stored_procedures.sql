@@ -1,14 +1,15 @@
 -- ============================================================================
--- Student & Course Management System - PL/pgSQL Stored Procedures & Functions
+-- Student & Course Management System - PL/pgSQL Stored Procedures
 -- ============================================================================
--- Implements atomic operations for:
---   1. sp_register_student : Register a new student with validated course FK
---   2. sp_update_student   : Update student details & reassign course safely
---   3. sp_delete_student   : Delete student with 'restrict' or 'cascade' policy
+-- Schema-qualified procedures in `academic` coordinating across `academic`,
+-- `auth`, and `audit` schemas inside atomic transactions:
+--   1. academic.sp_register_student : Validate course & register student
+--   2. academic.sp_update_student   : Lock row, update details & reassign course
+--   3. academic.sp_delete_student   : Enforce 'restrict' or 'cascade' policy
 -- ============================================================================
 
 -- 1. Register a new student with course validation & audit trail
-CREATE OR REPLACE FUNCTION sp_register_student(
+CREATE OR REPLACE FUNCTION academic.sp_register_student(
     p_first_name      VARCHAR,
     p_last_name       VARCHAR,
     p_email           VARCHAR,
@@ -26,10 +27,9 @@ DECLARE
     v_course_exists BOOLEAN;
     v_student_id    INTEGER;
 BEGIN
-    -- Validate that the target course exists before saving
     IF p_course_id IS NOT NULL THEN
         SELECT EXISTS (
-            SELECT 1 FROM courses WHERE course_id = p_course_id
+            SELECT 1 FROM academic.courses WHERE course_id = p_course_id
         ) INTO v_course_exists;
 
         IF NOT v_course_exists THEN
@@ -38,18 +38,18 @@ BEGIN
         END IF;
     END IF;
 
-    INSERT INTO students (
+    INSERT INTO academic.students (
         user_id, first_name, last_name, email, phone,
-        enrollment_date, status, course_id, created_at, updated_at
+        enrollment_date, status, course_id
     )
     VALUES (
         p_user_id, TRIM(p_first_name), TRIM(p_last_name), LOWER(TRIM(p_email)),
         COALESCE(TRIM(p_phone), ''), COALESCE(p_enrollment_date, CURRENT_DATE),
-        COALESCE(p_status, 'active'), p_course_id, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+        COALESCE(p_status, 'active'), p_course_id
     )
     RETURNING student_id INTO v_student_id;
 
-    INSERT INTO student_course_audit (
+    INSERT INTO audit.student_course_audit (
         student_id, student_email, action, old_course_id, new_course_id, performed_by, details
     )
     VALUES (
@@ -63,7 +63,7 @@ $$;
 
 
 -- 2. Update student details including course reassignment
-CREATE OR REPLACE FUNCTION sp_update_student(
+CREATE OR REPLACE FUNCTION academic.sp_update_student(
     p_student_id      INTEGER,
     p_first_name      VARCHAR DEFAULT NULL,
     p_last_name       VARCHAR DEFAULT NULL,
@@ -84,10 +84,10 @@ DECLARE
     v_target_course   INTEGER;
     v_action          VARCHAR(32);
 BEGIN
-    -- Lock row for safe concurrent update
+    -- Row-level lock to prevent lost updates under concurrency
     SELECT course_id, email
       INTO v_old_course_id, v_current_email
-      FROM students
+      FROM academic.students
      WHERE student_id = p_student_id
        FOR UPDATE;
 
@@ -100,7 +100,7 @@ BEGIN
         v_target_course := p_course_id;
         IF v_target_course IS NOT NULL THEN
             SELECT EXISTS (
-                SELECT 1 FROM courses WHERE course_id = v_target_course
+                SELECT 1 FROM academic.courses WHERE course_id = v_target_course
             ) INTO v_course_exists;
 
             IF NOT v_course_exists THEN
@@ -112,14 +112,13 @@ BEGIN
         v_target_course := v_old_course_id;
     END IF;
 
-    UPDATE students
+    UPDATE academic.students
        SET first_name = COALESCE(NULLIF(TRIM(p_first_name), ''), first_name),
            last_name  = COALESCE(NULLIF(TRIM(p_last_name), ''), last_name),
            email      = COALESCE(NULLIF(LOWER(TRIM(p_email)), ''), email),
            phone      = COALESCE(p_phone, phone),
            status     = COALESCE(p_status, status),
-           course_id  = v_target_course,
-           updated_at = CURRENT_TIMESTAMP
+           course_id  = v_target_course
      WHERE student_id = p_student_id;
 
     v_action := CASE
@@ -127,7 +126,7 @@ BEGIN
         ELSE 'UPDATE'
     END;
 
-    INSERT INTO student_course_audit (
+    INSERT INTO audit.student_course_audit (
         student_id, student_email, action, old_course_id, new_course_id, performed_by, details
     )
     VALUES (
@@ -148,7 +147,7 @@ $$;
 
 
 -- 3. Delete student while handling course implications (restrict vs cascade)
-CREATE OR REPLACE FUNCTION sp_delete_student(
+CREATE OR REPLACE FUNCTION academic.sp_delete_student(
     p_student_id    INTEGER,
     p_mode          VARCHAR DEFAULT 'restrict',
     p_actor         VARCHAR DEFAULT 'system'
@@ -163,7 +162,7 @@ DECLARE
 BEGIN
     SELECT course_id, user_id, email
       INTO v_course_id, v_user_id, v_email
-      FROM students
+      FROM academic.students
      WHERE student_id = p_student_id
        FOR UPDATE;
 
@@ -183,8 +182,7 @@ BEGIN
             USING ERRCODE = '22023';
     END IF;
 
-    -- Record audit entry before removing the student record
-    INSERT INTO student_course_audit (
+    INSERT INTO audit.student_course_audit (
         student_id, student_email, action, old_course_id, new_course_id, performed_by, details
     )
     VALUES (
@@ -193,12 +191,11 @@ BEGIN
                LOWER(p_mode), COALESCE(v_course_id::TEXT, 'NULL'))
     );
 
-    -- Detach course relationship cleanly and remove student
-    DELETE FROM students WHERE student_id = p_student_id;
+    DELETE FROM academic.students WHERE student_id = p_student_id;
 
-    -- Clean up linked student login account when cascading
+    -- Clean up linked student login account in auth.users when cascading
     IF LOWER(p_mode) = 'cascade' AND v_user_id IS NOT NULL THEN
-        DELETE FROM users WHERE user_id = v_user_id AND role = 'student';
+        DELETE FROM auth.users WHERE user_id = v_user_id AND role = 'student';
     ELSE
         v_user_id := NULL;
     END IF;

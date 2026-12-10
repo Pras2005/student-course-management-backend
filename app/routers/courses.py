@@ -1,12 +1,11 @@
 from __future__ import annotations
 
-from typing import Any
-
 from fastapi import APIRouter, Depends, Query, Response, status
 
 from app.db.pool import DatabasePool
 from app.deps.auth import get_current_user, require_admin
 from app.deps.db import get_db
+from app.schemas.auth import CurrentUser
 from app.schemas.course import CourseCreate, CourseOut, CourseUpdate
 from app.schemas.student import StudentOut
 from app.services.course_service import CourseService
@@ -17,11 +16,11 @@ router = APIRouter(prefix="/api/courses", tags=["Courses"])
 @router.get(
     "",
     response_model=list[CourseOut],
-    summary="List all courses with enrolled student counts",
+    summary="List all courses with enrolled student counts (via academic.v_course_summary)",
 )
 async def list_courses(
     search: str | None = Query(default=None, description="Filter by course name or code"),
-    _current_user: dict[str, Any] = Depends(get_current_user),
+    _current_user: CurrentUser = Depends(get_current_user),
     db: DatabasePool = Depends(get_db),
 ) -> list[CourseOut]:
     rows = await CourseService.list_courses(db, search=search)
@@ -35,7 +34,7 @@ async def list_courses(
 )
 async def get_course(
     course_id: int,
-    _current_user: dict[str, Any] = Depends(get_current_user),
+    _current_user: CurrentUser = Depends(get_current_user),
     db: DatabasePool = Depends(get_db),
 ) -> CourseOut:
     row = await CourseService.get_course(db, course_id)
@@ -50,7 +49,7 @@ async def get_course(
 )
 async def create_course(
     payload: CourseCreate,
-    _admin: dict[str, Any] = Depends(require_admin),
+    _admin: CurrentUser = Depends(require_admin),
     db: DatabasePool = Depends(get_db),
 ) -> CourseOut:
     row = await CourseService.create_course(db, payload)
@@ -65,7 +64,7 @@ async def create_course(
 async def update_course(
     course_id: int,
     payload: CourseUpdate,
-    _admin: dict[str, Any] = Depends(require_admin),
+    _admin: CurrentUser = Depends(require_admin),
     db: DatabasePool = Depends(get_db),
 ) -> CourseOut:
     row = await CourseService.update_course(db, course_id, payload)
@@ -79,7 +78,7 @@ async def update_course(
 )
 async def delete_course(
     course_id: int,
-    _admin: dict[str, Any] = Depends(require_admin),
+    _admin: CurrentUser = Depends(require_admin),
     db: DatabasePool = Depends(get_db),
 ) -> Response:
     await CourseService.delete_course(db, course_id)
@@ -93,7 +92,7 @@ async def delete_course(
 )
 async def list_course_students(
     course_id: int,
-    _admin: dict[str, Any] = Depends(require_admin),
+    _admin: CurrentUser = Depends(require_admin),
     db: DatabasePool = Depends(get_db),
 ) -> list[StudentOut]:
     rows = await CourseService.list_enrolled_students(db, course_id)

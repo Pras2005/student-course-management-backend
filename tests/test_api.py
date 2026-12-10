@@ -1,23 +1,47 @@
 from __future__ import annotations
 
 import asyncpg
+import jwt
 import pytest
 from httpx import AsyncClient
 
-from tests.conftest import TEST_DB_URL, auth_header
+from tests.conftest import TEST_DB_URL, TEST_JWT_SECRET, auth_header
 
 
 @pytest.mark.asyncio
-async def test_health_endpoint(client: AsyncClient) -> None:
+async def test_health_and_postgres_schemas(client: AsyncClient) -> None:
     res = await client.get("/health")
     assert res.status_code == 200
     body = res.json()
     assert body["status"] == "ok"
     assert body["database_connected"] is True
+    assert body["schemas"] == ["auth", "academic", "audit"]
+    assert body["rbac"] == "stateless-jwt"
+
+    # Confirm tables & views exist in their dedicated PostgreSQL schemas
+    conn = await asyncpg.connect(TEST_DB_URL)
+    try:
+        tables = await conn.fetch(
+            """
+            SELECT table_schema, table_name, table_type
+              FROM information_schema.tables
+             WHERE table_schema IN ('auth', 'academic', 'audit')
+             ORDER BY table_schema, table_name
+            """
+        )
+        found = {(r["table_schema"], r["table_name"]) for r in tables}
+        assert ("auth", "users") in found
+        assert ("academic", "courses") in found
+        assert ("academic", "students") in found
+        assert ("academic", "v_student_enrollments") in found
+        assert ("academic", "v_course_summary") in found
+        assert ("audit", "student_course_audit") in found
+    finally:
+        await conn.close()
 
 
 @pytest.mark.asyncio
-async def test_auth_and_rbac_enforcement(client: AsyncClient) -> None:
+async def test_stateless_jwt_claims_and_rbac_without_db_lookup(client: AsyncClient) -> None:
     # Unauthenticated request blocked
     assert (await client.get("/api/students")).status_code == 401
 
@@ -28,26 +52,46 @@ async def test_auth_and_rbac_enforcement(client: AsyncClient) -> None:
     )
     assert bad_login.status_code == 401
 
-    # Student role login
-    student_headers = await auth_header(client, "aarav.sharma@sciqus.edu", "Student@123")
+    # Student login: inspect JWT claims directly (sub, role, email, student_id)
+    login_res = await client.post(
+        "/api/auth/login",
+        json={"email": "aarav.sharma@sciqus.edu", "password": "Student@123"},
+    )
+    assert login_res.status_code == 200
+    token = login_res.json()["access_token"]
+    claims = jwt.decode(token, TEST_JWT_SECRET, algorithms=["HS256"])
+    assert claims["role"] == "student"
+    assert claims["email"] == "aarav.sharma@sciqus.edu"
+    assert claims["sub"].isdigit()
+    assert isinstance(claims["student_id"], int)
+
+    student_headers = {"Authorization": f"Bearer {token}"}
+
+    # /api/auth/me resolves purely from JWT claims (stateless — no DB query)
+    me_auth = await client.get("/api/auth/me", headers=student_headers)
+    assert me_auth.status_code == 200
+    assert me_auth.json()["role"] == "student"
+    assert me_auth.json()["student_id"] == claims["student_id"]
+
+    # Student can view own profile & enrolled course
     me = await client.get("/api/students/me", headers=student_headers)
     assert me.status_code == 200
     my_data = me.json()
     assert my_data["email"] == "aarav.sharma@sciqus.edu"
     assert my_data["course"]["course_code"] == "CS-301"
 
-    # Student listing /api/students only returns their own record
+    # Student listing /api/students returns only their own record
     own_list = await client.get("/api/students", headers=student_headers)
     assert own_list.status_code == 200
     assert len(own_list.json()) == 1
     assert own_list.json()[0]["student_id"] == my_data["student_id"]
 
-    # Student cannot inspect another student's profile
+    # Student cannot inspect another student's profile (enforced via JWT student_id claim)
     other_id = my_data["student_id"] + 1
     forbidden_view = await client.get(f"/api/students/{other_id}", headers=student_headers)
     assert forbidden_view.status_code == 403
 
-    # Student cannot perform admin write operations or view course rosters
+    # Student blocked from admin endpoints directly by JWT role claim
     assert (
         await client.post(
             "/api/courses",
@@ -63,7 +107,6 @@ async def test_auth_and_rbac_enforcement(client: AsyncClient) -> None:
 async def test_course_crud_and_constraints(client: AsyncClient) -> None:
     admin = await auth_header(client, "admin@sciqus.edu", "Admin@123")
 
-    # Create course
     created = await client.post(
         "/api/courses",
         headers=admin,
@@ -80,7 +123,6 @@ async def test_course_crud_and_constraints(client: AsyncClient) -> None:
     assert course["course_code"] == "DB-501"
     assert course["enrolled_students"] == 0
 
-    # Duplicate course_code blocked (409)
     dup = await client.post(
         "/api/courses",
         headers=admin,
@@ -89,7 +131,6 @@ async def test_course_crud_and_constraints(client: AsyncClient) -> None:
     assert dup.status_code == 409
     assert dup.json()["code"] == "DUPLICATE_COURSE_CODE"
 
-    # Retrieve students enrolled in seeded CS-301 course
     courses = (await client.get("/api/courses", headers=admin)).json()
     cs301 = next(c for c in courses if c["course_code"] == "CS-301")
     roster = await client.get(f"/api/courses/{cs301['course_id']}/students", headers=admin)
@@ -125,18 +166,17 @@ async def test_student_registration_and_transaction_rollback(client: AsyncClient
     assert bad_reg.status_code == 404
     assert bad_reg.json()["code"] == "COURSE_NOT_FOUND"
 
-    # Verify ACID rollback: portal user must NOT have been committed to users table
+    # Verify ACID rollback: auth.users row must NOT have been committed
     conn = await asyncpg.connect(TEST_DB_URL)
     try:
         leaked_user = await conn.fetchval(
-            "SELECT COUNT(*) FROM users WHERE email = $1",
+            "SELECT COUNT(*) FROM auth.users WHERE email = $1",
             "ghost.rollback@sciqus.edu",
         )
         assert leaked_user == 0
     finally:
         await conn.close()
 
-    # Valid student registration with course & portal credentials
     courses = (await client.get("/api/courses", headers=admin)).json()
     target_course = courses[0]
     created = await client.post(
@@ -156,7 +196,7 @@ async def test_student_registration_and_transaction_rollback(client: AsyncClient
     assert student["full_name"] == "Priya Verma"
     assert student["course"]["course_id"] == target_course["course_id"]
 
-    # Newly created student can sign in immediately
+    # Newly created student can sign in and receives student_id in JWT claims
     priya_headers = await auth_header(client, "priya.verma@sciqus.edu", "Student@123")
     priya_me = await client.get("/api/students/me", headers=priya_headers)
     assert priya_me.status_code == 200
@@ -169,7 +209,6 @@ async def test_student_update_reassignment_and_delete_policies(client: AsyncClie
     courses = (await client.get("/api/courses", headers=admin)).json()
     c1, c2 = courses[0], courses[1]
 
-    # Create student assigned to c1
     reg = await client.post(
         "/api/students",
         headers=admin,
@@ -184,7 +223,6 @@ async def test_student_update_reassignment_and_delete_policies(client: AsyncClie
     assert reg.status_code == 201
     sid = reg.json()["student_id"]
 
-    # Update details and reassign to c2 via sp_update_student
     upd = await client.put(
         f"/api/students/{sid}",
         headers=admin,
@@ -194,7 +232,6 @@ async def test_student_update_reassignment_and_delete_policies(client: AsyncClie
     assert upd.json()["course_id"] == c2["course_id"]
     assert upd.json()["course"]["course_code"] == c2["course_code"]
 
-    # Reassignment to non-existent course fails cleanly
     bad_upd = await client.put(
         f"/api/students/{sid}",
         headers=admin,
@@ -202,12 +239,12 @@ async def test_student_update_reassignment_and_delete_policies(client: AsyncClie
     )
     assert bad_upd.status_code == 404
 
-    # Policy 1: Delete with mode=restrict MUST be blocked while assigned to a course
+    # Policy 1: restrict blocked while assigned to a course
     restricted = await client.delete(f"/api/students/{sid}?mode=restrict", headers=admin)
     assert restricted.status_code == 409
     assert restricted.json()["code"] == "RESTRICTED_DELETION"
 
-    # Policy 2: Delete with mode=cascade succeeds and cleans up linked portal user
+    # Policy 2: cascade succeeds, audits in audit.student_course_audit, cleans up auth.users
     cascaded = await client.delete(f"/api/students/{sid}?mode=cascade", headers=admin)
     assert cascaded.status_code == 200
     body = cascaded.json()
@@ -215,7 +252,6 @@ async def test_student_update_reassignment_and_delete_policies(client: AsyncClie
     assert body["detached_course_id"] == c2["course_id"]
     assert body["removed_user_account"] is True
 
-    # Confirm student and linked portal login are gone
     assert (await client.get(f"/api/students/{sid}", headers=admin)).status_code == 404
     login_after = await client.post(
         "/api/auth/login",
@@ -223,14 +259,13 @@ async def test_student_update_reassignment_and_delete_policies(client: AsyncClie
     )
     assert login_after.status_code == 401
 
-    # Confirm audit log recorded REGISTER, COURSE_REASSIGN, and DELETE_CASCADE
     logs = (await client.get("/api/audit-logs", headers=admin)).json()
     sid_actions = [row["action"] for row in logs if row["student_id"] == sid]
     assert "REGISTER" in sid_actions
     assert "COURSE_REASSIGN" in sid_actions
     assert "DELETE_CASCADE" in sid_actions
 
-    # Also verify mode=restrict SUCCEEDS once a student is unassigned from their course
+    # Confirm restrict succeeds after unassigning course
     reg2 = await client.post(
         "/api/students",
         headers=admin,

@@ -1,51 +1,48 @@
 # Student & Course Management System — Backend Task
 
-An asynchronous REST API and relational SQL backend for managing students and their associated courses, built with **FastAPI**, **PostgreSQL (`asyncpg`)**, **PL/pgSQL stored procedures**, **ACID transactions**, **JWT Role-Based Access Control (Admin & Student)**, and a lightweight **Academic Registry frontend**.
+An asynchronous REST API and multi-schema PostgreSQL backend for managing students and their associated courses, built with **FastAPI**, **PostgreSQL (`asyncpg`)**, **dedicated SQL schemas (`auth`, `academic`, `audit`)**, **PL/pgSQL stored procedures, views & triggers**, **ACID transactions**, **stateless JWT Role-Based Access Control**, and an **Academic Registry frontend**.
 
 ---
 
-## Highlights & Requirements Coverage
+## Highlights & Architectural Design
 
-| Requirement | Implementation |
+| Area | Implementation |
 | --- | --- |
-| **Course Table** (`course_id`, `course_name`, `course_code` UNIQUE, `course_duration` CHECK > 0) | Defined in [`sql/01_schema.sql`](sql/01_schema.sql) with `duration_unit` (`weeks` / `months`) and indexes |
-| **Enhanced Student Table** with `course_id` FK | `students.course_id REFERENCES courses(course_id) ON DELETE RESTRICT` + `user_id` FK for Student-role login |
-| **PL/pgSQL Stored Procedures** | `sp_register_student`, `sp_update_student`, `sp_delete_student` in [`sql/02_stored_procedures.sql`](sql/02_stored_procedures.sql) |
-| **Transaction Management** | Explicit `asyncpg` transactions (`async with db.transaction():`) ensuring full rollback on validation or constraint errors |
-| **Add Student with Course Validation** | `POST /api/students` validates course existence inside `sp_register_student` and optionally provisions a Student login atomically |
-| **Retrieve Students with Course Details** | `GET /api/students` (`LEFT JOIN courses`) with search, status, and `course_id` filters |
-| **Retrieve Students Enrolled in a Course** | `GET /api/courses/{course_id}/students` |
-| **Update Student & Reassign Course** | `PUT /api/students/{student_id}` using row-level locking (`FOR UPDATE`) inside `sp_update_student` |
-| **Delete Student Policies (`restrict` / `cascade`)** | `DELETE /api/students/{student_id}?mode=restrict\|cascade` via `sp_delete_student` |
-| **Role-Based Access Control** | JWT Bearer tokens with **Admin** (full CRUD) and **Student** (read-only access strictly to own profile & enrolled course) |
+| **PostgreSQL Schema Isolation** | Domain-separated schemas in [`sql/01_schema.sql`](sql/01_schema.sql): `auth` (`users`), `academic` (`courses`, `students`, views, triggers, stored procedures), and `audit` (`student_course_audit`) |
+| **Stateless JWT RBAC (Zero DB Lookups)** | Signed JWT embeds `sub` (user ID), `role` (`admin` / `student`), `email`, and `student_id`. `get_current_user` and `require_roles` authorize every request directly from verified token claims with **zero per-request database queries** |
+| **Reporting Views & Triggers** | `academic.v_student_enrollments`, `academic.v_course_summary`, and `academic.fn_set_updated_at()` triggers keep read projections clean and timestamps consistent |
+| **PL/pgSQL Stored Procedures** | `academic.sp_register_student`, `academic.sp_update_student` (`FOR UPDATE` row locking), and `academic.sp_delete_student` in [`sql/02_stored_procedures.sql`](sql/02_stored_procedures.sql) |
+| **ACID Transaction Management** | Explicit `asyncpg` transactions (`async with db.transaction():`) guarantee full rollback across schemas (`auth.users`, `academic.students`, `audit.student_course_audit`) on any validation or constraint error |
+| **Delete Policies (`restrict` & `cascade`)** | `DELETE /api/students/{student_id}?mode=restrict\|cascade` blocks deletion (`409`) when enrolled under `restrict`, or audits detachment and cleans up the student + linked `auth.users` account atomically under `cascade` |
+| **Layered File Separation** | Clean separation across `core/`, `db/`, `deps/`, `schemas/`, `repositories/`, `services/`, and `routers/` |
 | **Bonus Frontend & API Docs** | Interactive Swagger UI (`/docs`), Postman Collection (`docs/postman_collection.json`), and Academic Registry UI (`/`) |
 
 ---
 
-## Architecture & File Separation
+## Project Structure
 
 ```text
 .
 ├── app/
-│   ├── main.py                 # FastAPI app factory, lifespan pool management, static UI mount
+│   ├── main.py                 # FastAPI app factory, lifespan asyncpg pool, UI mount
 │   ├── core/
 │   │   ├── config.py           # Pydantic-settings environment configuration
 │   │   ├── exceptions.py       # Domain exceptions + asyncpg Postgres error mapper
 │   │   ├── roles.py            # Role enum (admin, student)
-│   │   └── security.py         # PBKDF2-HMAC-SHA256 hashing & HS256 JWT helpers
+│   │   └── security.py         # PBKDF2-HMAC-SHA256 hashing & stateless HS256 JWT claims
 │   ├── db/
 │   │   ├── pool.py             # Asyncpg connection pool & atomic transaction context manager
-│   │   ├── initializer.py      # Idempotent SQL schema & stored procedure loader
+│   │   ├── initializer.py      # Idempotent multi-schema DDL & stored procedure loader
 │   │   └── seed.py             # Demo courses, admin, and student seed data
 │   ├── deps/
-│   │   ├── auth.py             # Bearer JWT verification & RBAC dependencies (require_admin)
+│   │   ├── auth.py             # Stateless JWT get_current_user & require_roles/require_admin
 │   │   └── db.py               # FastAPI DB pool & settings dependency injectors
 │   ├── schemas/                # Separated Pydantic v2 request/response contracts
 │   │   ├── auth.py
 │   │   ├── course.py
 │   │   ├── student.py
 │   │   └── audit.py
-│   ├── repositories/           # Pure asyncpg parameterized SQL & stored-procedure calls
+│   ├── repositories/           # Parameterized asyncpg SQL, views & stored-procedure calls
 │   │   ├── auth_repo.py
 │   │   ├── course_repo.py
 │   │   ├── student_repo.py
@@ -61,8 +58,8 @@ An asynchronous REST API and relational SQL backend for managing students and th
 │       ├── students.py
 │       └── audit.py
 ├── sql/
-│   ├── 01_schema.sql           # Normalized tables, constraints, and indexes
-│   ├── 02_stored_procedures.sql# PL/pgSQL stored procedures
+│   ├── 01_schema.sql           # Multi-schema DDL (auth, academic, audit), views, triggers, indexes
+│   ├── 02_stored_procedures.sql# Schema-qualified PL/pgSQL stored procedures
 │   └── 03_seed.sql             # Standalone course catalog seed
 ├── frontend/                   # Bonus Academic Registry UI (HTML/CSS/JS)
 ├── tests/                      # End-to-end async pytest suite against live PostgreSQL
@@ -77,16 +74,22 @@ An asynchronous REST API and relational SQL backend for managing students and th
 
 ---
 
-## Database Design & Stored Procedures
+## Multi-Schema Database Design & Stored Procedures
+
+### Schema Layout
+
+- **`auth` schema** — `auth.users` stores salted PBKDF2 password hashes and RBAC roles (`admin`, `student`), isolated from academic records.
+- **`academic` schema** — `academic.courses`, `academic.students` (FK to `academic.courses` with `ON DELETE RESTRICT`, optional FK to `auth.users` with `ON DELETE SET NULL`), read views (`academic.v_student_enrollments`, `academic.v_course_summary`), `updated_at` triggers, and PL/pgSQL stored procedures.
+- **`audit` schema** — `audit.student_course_audit` records `REGISTER`, `UPDATE`, `COURSE_REASSIGN`, and `DELETE_CASCADE` events inside the same database transaction as the mutation.
 
 ### Entity Relationship Diagram
 
 ```mermaid
 erDiagram
-    COURSES ||--o{ STUDENTS : "enrolls (ON DELETE RESTRICT)"
-    USERS ||--o| STUDENTS : "authenticates (ON DELETE SET NULL)"
+    ACADEMIC_COURSES ||--o{ ACADEMIC_STUDENTS : "enrolls (ON DELETE RESTRICT)"
+    AUTH_USERS ||--o| ACADEMIC_STUDENTS : "authenticates (ON DELETE SET NULL)"
 
-    COURSES {
+    ACADEMIC_COURSES {
         serial course_id PK
         varchar course_name
         varchar course_code UK
@@ -97,7 +100,7 @@ erDiagram
         timestamptz updated_at
     }
 
-    USERS {
+    AUTH_USERS {
         serial user_id PK
         varchar email UK
         varchar password_hash
@@ -105,7 +108,7 @@ erDiagram
         timestamptz created_at
     }
 
-    STUDENTS {
+    ACADEMIC_STUDENTS {
         serial student_id PK
         integer user_id FK
         varchar first_name
@@ -119,7 +122,7 @@ erDiagram
         timestamptz updated_at
     }
 
-    STUDENT_COURSE_AUDIT {
+    AUDIT_STUDENT_COURSE_AUDIT {
         serial audit_id PK
         integer student_id
         varchar student_email
@@ -132,20 +135,32 @@ erDiagram
     }
 ```
 
+### Stateless JWT RBAC
+
+At login (`POST /api/auth/login`), `auth.users` is queried once to verify credentials and mint a signed HS256 JWT:
+
+```json
+{
+  "sub": "2",
+  "role": "student",
+  "email": "aarav.sharma@sciqus.edu",
+  "student_id": 1,
+  "iat": 1765400000,
+  "exp": 1765428800
+}
+```
+
+Every subsequent authenticated request validates the signature and expiry and constructs `CurrentUser` directly from `sub`, `role`, `email`, and `student_id` in memory — avoiding constant per-request database lookups against `auth.users`.
+
 ### PL/pgSQL Stored Procedures ([`sql/02_stored_procedures.sql`](sql/02_stored_procedures.sql))
 
-1. **`sp_register_student(...)`**
-   - Verifies that `p_course_id` exists in `courses` (raises `COURSE_NOT_FOUND` -> HTTP `404` if missing).
-   - Inserts the normalized student record and writes a `REGISTER` entry to `student_course_audit`.
-   - Executed inside an `asyncpg` transaction alongside optional `users` creation: if course validation fails, the entire transaction rolls back cleanly with zero orphaned rows.
-2. **`sp_update_student(...)`**
-   - Acquires a row-level lock (`SELECT ... FOR UPDATE`) on the target student to prevent lost updates.
-   - Validates any reassigned `course_id`, updates fields, and logs `COURSE_REASSIGN` or `UPDATE` in `student_course_audit`.
-3. **`sp_delete_student(p_student_id, p_mode, p_actor)`**
-   - **`mode = 'restrict'`**: Blocks deletion (`RESTRICTED_DELETION` -> HTTP `409 Conflict`) if the student is currently associated with a course (`course_id IS NOT NULL`). Succeeds once the student is unassigned.
-   - **`mode = 'cascade'`**: Logs the detached `course_id` in `student_course_audit`, removes the student record, and cleans up the linked `student`-role account in `users` atomically.
+1. **`academic.sp_register_student(...)`** — Validates `p_course_id` in `academic.courses`, inserts into `academic.students`, and writes a `REGISTER` entry to `audit.student_course_audit`. Paired with optional `auth.users` creation in one `asyncpg` transaction so failed course validation rolls back cleanly.
+2. **`academic.sp_update_student(...)`** — Locks the target row with `SELECT ... FOR UPDATE`, validates any new `course_id`, updates fields, and logs `COURSE_REASSIGN` or `UPDATE` in `audit.student_course_audit`.
+3. **`academic.sp_delete_student(p_student_id, p_mode, p_actor)`**:
+   - `mode = 'restrict'`: raises `RESTRICTED_DELETION` (HTTP `409 Conflict`) if the student is currently associated with a course (`course_id IS NOT NULL`).
+   - `mode = 'cascade'`: logs detachment in `audit.student_course_audit`, deletes the student from `academic.students`, and removes any linked student login from `auth.users` atomically.
 
-Manual SQL execution (optional — the app also loads these automatically when `AUTO_INIT_SCHEMA=true`):
+Manual SQL execution (optional — auto-loaded on startup when `AUTO_INIT_SCHEMA=true`):
 
 ```bash
 psql "$DATABASE_URL" -f sql/01_schema.sql
@@ -169,33 +184,24 @@ docker compose up --build
 
 ### Option 2: Local Python + PostgreSQL
 
-1. Create a PostgreSQL database:
-   ```bash
-   createdb student_course_db
-   ```
-2. Configure environment variables:
-   ```bash
-   cp .env.example .env
-   # Edit DATABASE_URL in .env to match your local PostgreSQL credentials
-   ```
-3. Install dependencies and start the ASGI server:
-   ```bash
-   python3 -m venv .venv
-   source .venv/bin/activate
-   pip install -r requirements.txt
-   uvicorn app.main:app --reload --port 8000
-   ```
+```bash
+createdb student_course_db
+cp .env.example .env
+# Update DATABASE_URL in .env for your PostgreSQL credentials
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
+```
 
 ---
 
 ## Demo Credentials (RBAC)
 
-When `SEED_DEMO_DATA=true`, the backend idempotently seeds 4 courses, 1 Admin account, and 5 Student accounts:
-
 | Role | Email | Password | Permissions |
 | --- | --- | --- | --- |
 | **Admin** | `admin@sciqus.edu` | `Admin@123` | Full CRUD on courses & students, course rosters, restrict/cascade delete, audit logs |
-| **Student** | `aarav.sharma@sciqus.edu` | `Student@123` | Read-only access to own student record & enrolled course (`GET /api/students/me`); `403 Forbidden` on other students or admin operations |
+| **Student** | `aarav.sharma@sciqus.edu` | `Student@123` | Stateless read-only access to own student record & enrolled course (`GET /api/students/me`); `403 Forbidden` on other students or admin operations |
 
 ---
 
@@ -203,40 +209,38 @@ When `SEED_DEMO_DATA=true`, the backend idempotently seeds 4 courses, 1 Admin ac
 
 | Method | Endpoint | Access | Description |
 | --- | --- | --- | --- |
-| `GET` | `/health` | Public | API & PostgreSQL (`asyncpg`) health status |
-| `POST` | `/api/auth/login` | Public | Exchange email/password for JWT Bearer token |
-| `GET` | `/api/auth/me` | Authenticated | Current user profile & role |
-| `GET` | `/api/courses` | Authenticated | List all courses with `enrolled_students` counts |
-| `POST` | `/api/courses` | Admin | Create a new course |
+| `GET` | `/health` | Public | API, schema layout (`auth`, `academic`, `audit`), and `asyncpg` health |
+| `POST` | `/api/auth/login` | Public | Authenticate and mint stateless JWT (`sub`, `role`, `email`, `student_id`) |
+| `GET` | `/api/auth/me` | Authenticated | Return current user profile directly from verified JWT claims |
+| `GET` | `/api/courses` | Authenticated | List courses with `enrolled_students` via `academic.v_course_summary` |
+| `POST` | `/api/courses` | Admin | Create a new course in `academic.courses` |
 | `GET` | `/api/courses/{course_id}` | Authenticated | Retrieve single course details |
-| `PUT` | `/api/courses/{course_id}` | Admin | Update course fields |
+| `PUT` | `/api/courses/{course_id}` | Admin | Update course fields (trigger refreshes `updated_at`) |
 | `DELETE` | `/api/courses/{course_id}` | Admin | Delete course (blocked by FK if students are enrolled) |
 | `GET` | `/api/courses/{course_id}/students` | Admin | Retrieve all students enrolled in a specific course |
-| `POST` | `/api/students` | Admin | Register student with validated course (`sp_register_student`) |
-| `GET` | `/api/students` | Admin / Student | List students with course details (Student sees only self) |
+| `POST` | `/api/students` | Admin | Register student with validated course via `academic.sp_register_student` |
+| `GET` | `/api/students` | Admin / Student | List students via `academic.v_student_enrollments` (Student sees self only) |
 | `GET` | `/api/students/me` | Authenticated | Logged-in student's own profile & course details |
-| `GET` | `/api/students/{student_id}` | Admin / Self | Retrieve single student (Student receives `403` for other IDs) |
-| `PUT` | `/api/students/{student_id}` | Admin | Update student & reassign/unassign course (`sp_update_student`) |
-| `DELETE` | `/api/students/{student_id}?mode=restrict\|cascade` | Admin | Delete student with restrict or cascade policy (`sp_delete_student`) |
-| `GET` | `/api/audit-logs` | Admin | View transactional audit history |
+| `GET` | `/api/students/{student_id}` | Admin / Self | Retrieve single student (Student receives `403` for other IDs via JWT `student_id`) |
+| `PUT` | `/api/students/{student_id}` | Admin | Update student & reassign/unassign course via `academic.sp_update_student` |
+| `DELETE` | `/api/students/{student_id}?mode=restrict\|cascade` | Admin | Delete student with `restrict` or `cascade` policy via `academic.sp_delete_student` |
+| `GET` | `/api/audit-logs` | Admin | View transactional history in `audit.student_course_audit` |
 
 ---
 
 ## Running Automated Tests
-
-The async test suite verifies RBAC, course constraints, PL/pgSQL stored procedures, ACID rollback on failed course validation, and both `restrict` and `cascade` deletion policies directly against PostgreSQL:
 
 ```bash
 TEST_DATABASE_URL="postgresql://user:pass@localhost:5432/student_course_test" pytest -v
 ```
 
 ```text
-tests/test_api.py::test_health_endpoint PASSED                                  [ 20%]
-tests/test_api.py::test_auth_and_rbac_enforcement PASSED                        [ 40%]
+tests/test_api.py::test_health_and_postgres_schemas PASSED                      [ 20%]
+tests/test_api.py::test_stateless_jwt_claims_and_rbac_without_db_lookup PASSED  [ 40%]
 tests/test_api.py::test_course_crud_and_constraints PASSED                      [ 60%]
 tests/test_api.py::test_student_registration_and_transaction_rollback PASSED    [ 80%]
 tests/test_api.py::test_student_update_reassignment_and_delete_policies PASSED  [100%]
-============================== 5 passed in 1.30s ===============================
+============================== 5 passed in 1.51s ===============================
 ```
 
 ---

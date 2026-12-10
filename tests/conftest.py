@@ -4,7 +4,6 @@ import os
 from collections.abc import AsyncIterator
 
 import asyncpg
-import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 
@@ -15,19 +14,18 @@ TEST_DB_URL = os.getenv(
     "TEST_DATABASE_URL",
     os.getenv("DATABASE_URL", "postgresql://admin@127.0.0.1:5439/student_course_test"),
 )
+TEST_JWT_SECRET = "test-jwt-secret-key-for-sciqus-suite-2026"
 
 
 @pytest_asyncio.fixture(scope="function")
 async def client() -> AsyncIterator[AsyncClient]:
-    # Clean database before each test for deterministic isolation
     conn = await asyncpg.connect(TEST_DB_URL)
     try:
         await conn.execute(
             """
-            DROP TABLE IF EXISTS student_course_audit CASCADE;
-            DROP TABLE IF EXISTS students CASCADE;
-            DROP TABLE IF EXISTS users CASCADE;
-            DROP TABLE IF EXISTS courses CASCADE;
+            DROP SCHEMA IF EXISTS audit CASCADE;
+            DROP SCHEMA IF EXISTS academic CASCADE;
+            DROP SCHEMA IF EXISTS auth CASCADE;
             """
         )
     finally:
@@ -35,7 +33,7 @@ async def client() -> AsyncIterator[AsyncClient]:
 
     settings = Settings(
         database_url=TEST_DB_URL,
-        jwt_secret="test-jwt-secret-key-for-sciqus-suite-2026",
+        jwt_secret=TEST_JWT_SECRET,
         auto_init_schema=True,
         seed_demo_data=True,
     )
