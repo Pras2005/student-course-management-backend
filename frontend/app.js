@@ -9,10 +9,13 @@ const state = {
   pendingDeleteStudent: null,
 };
 
+// One accent leads the cohort bar; remaining tracks step cleanly through the neutral ramp
+const TRACK_SWATCHES = ["#1D4ED8", "#525252", "#8A8A8E", "#B8B8BE", "#D4D4D8"];
+
 const els = {
   banner: document.getElementById("banner"),
   sessionBar: document.getElementById("sessionBar"),
-  sessionRoleBadge: document.getElementById("sessionRoleBadge"),
+  sessionRole: document.getElementById("sessionRole"),
   sessionEmail: document.getElementById("sessionEmail"),
   logoutBtn: document.getElementById("logoutBtn"),
   authSection: document.getElementById("authSection"),
@@ -20,16 +23,19 @@ const els = {
   adminWorkspace: document.getElementById("adminWorkspace"),
   studentWorkspace: document.getElementById("studentWorkspace"),
   metricStudents: document.getElementById("metricStudents"),
+  metricStudentsMeta: document.getElementById("metricStudentsMeta"),
   metricCourses: document.getElementById("metricCourses"),
   metricAssigned: document.getElementById("metricAssigned"),
+  metricAssignedMeta: document.getElementById("metricAssignedMeta"),
   regCourse: document.getElementById("regCourse"),
   registerStudentForm: document.getElementById("registerStudentForm"),
   createCourseForm: document.getElementById("createCourseForm"),
-  courseFilterBar: document.getElementById("courseFilterBar"),
+  cohortBar: document.getElementById("cohortBar"),
+  courseRankedList: document.getElementById("courseRankedList"),
+  clearCourseFilterBtn: document.getElementById("clearCourseFilterBtn"),
   filterCaption: document.getElementById("filterCaption"),
   studentSearch: document.getElementById("studentSearch"),
   studentsTableBody: document.getElementById("studentsTableBody"),
-  courseCatalogGrid: document.getElementById("courseCatalogGrid"),
   auditTableBody: document.getElementById("auditTableBody"),
   studentProfileDetails: document.getElementById("studentProfileDetails"),
   studentCourseDetails: document.getElementById("studentCourseDetails"),
@@ -60,6 +66,12 @@ function escapeHtml(value) {
     .replaceAll("'", "&#39;");
 }
 
+function getCourseSwatch(courseId) {
+  const index = state.courses.findIndex((c) => c.course_id === courseId);
+  if (index < 0) return "#A3A3A3";
+  return TRACK_SWATCHES[index % TRACK_SWATCHES.length];
+}
+
 async function apiFetch(path, options = {}) {
   const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
   if (state.token) {
@@ -85,7 +97,7 @@ async function signIn(email, password) {
   state.user = res.user;
   localStorage.setItem("sciqus_token", res.access_token);
   await renderSession();
-  showBanner(`Signed in as ${res.user.email} (${res.user.role}).`);
+  showBanner(`Signed in as ${res.user.email}`);
 }
 
 function signOut() {
@@ -115,8 +127,7 @@ async function renderSession() {
   els.authSection.classList.add("hidden");
   els.sessionBar.classList.remove("hidden");
   els.sessionEmail.textContent = state.user.email;
-  els.sessionRoleBadge.textContent = state.user.role === "admin" ? "Admin" : "Student";
-  els.sessionRoleBadge.className = `role-badge ${state.user.role === "student" ? "role-student" : ""}`;
+  els.sessionRole.textContent = state.user.role === "admin" ? "Admin" : "Student";
 
   if (state.user.role === "admin") {
     els.studentWorkspace.classList.add("hidden");
@@ -139,71 +150,108 @@ async function refreshAdminData() {
   const qs = params.toString() ? `?${params.toString()}` : "";
   const students = await apiFetch(`/api/students${qs}`);
   state.students = students;
-  state.auditLogs = await apiFetch("/api/audit-logs?limit=8");
+  state.auditLogs = await apiFetch("/api/audit-logs?limit=6");
 
   renderCourseSelects();
   renderMetrics();
-  renderFilterStrip();
+  renderCourseDistribution();
   renderStudentsTable();
-  renderCourseCatalog();
   renderAuditTable();
 }
 
 function renderMetrics() {
+  const totalEnrolled = state.courses.reduce((sum, c) => sum + c.enrolled_students, 0);
+  const shownCount = state.students.length;
+  const assignedShown = state.students.filter((s) => s.course_id !== null).length;
+
+  els.metricStudents.textContent = String(shownCount);
+  els.metricStudentsMeta.textContent = state.selectedCourseId
+    ? `Filtered of ${totalEnrolled} total`
+    : "Registered in current term";
   els.metricCourses.textContent = String(state.courses.length);
-  els.metricStudents.textContent = String(state.students.length);
-  const assigned = state.students.filter((s) => s.course_id !== null).length;
-  els.metricAssigned.textContent = String(assigned);
+  els.metricAssigned.textContent = String(assignedShown);
+  const pct = shownCount ? Math.round((assignedShown / shownCount) * 100) : 0;
+  els.metricAssignedMeta.textContent = `${pct}% placement rate`;
 }
 
 function renderCourseSelects() {
   const options = state.courses
     .map(
       (c) =>
-        `<option value="${c.course_id}">${escapeHtml(c.course_code)} - ${escapeHtml(c.course_name)} (${c.course_duration} ${escapeHtml(c.duration_unit)})</option>`
+        `<option value="${c.course_id}">${escapeHtml(c.course_code)} — ${escapeHtml(c.course_name)} (${c.course_duration} ${escapeHtml(c.duration_unit)})</option>`
     )
     .join("");
   els.regCourse.innerHTML = options || '<option value="">No courses available</option>';
 
   const editSelect = document.getElementById("editCourse");
-  editSelect.innerHTML = `<option value="">Unassigned (no course)</option>${options}`;
+  editSelect.innerHTML = `<option value="">Unassigned</option>${options}`;
 }
 
-function renderFilterStrip() {
-  const allActive = state.selectedCourseId === null ? "active" : "";
-  const pills = [
-    `<button type="button" class="filter-pill ${allActive}" data-course-filter="">All courses</button>`,
-    ...state.courses.map((c) => {
-      const isActive = state.selectedCourseId === c.course_id ? "active" : "";
-      return `<button type="button" class="filter-pill ${isActive}" data-course-filter="${c.course_id}">
-        <span class="pill-code">${escapeHtml(c.course_code)}</span>${escapeHtml(c.course_name)} (${c.enrolled_students})
+function renderCourseDistribution() {
+  const total = state.courses.reduce((sum, c) => sum + c.enrolled_students, 0);
+  els.clearCourseFilterBtn.classList.toggle("hidden", state.selectedCourseId === null);
+
+  if (total > 0) {
+    els.cohortBar.innerHTML = state.courses
+      .filter((c) => c.enrolled_students > 0)
+      .map((c) => {
+        const pct = Math.max(6, (c.enrolled_students / total) * 100);
+        const color =
+          state.selectedCourseId && state.selectedCourseId !== c.course_id
+            ? "#E4E4E7"
+            : getCourseSwatch(c.course_id);
+        return `<button type="button" class="cohort-segment" data-course-filter="${c.course_id}" style="flex:${pct} 0 0;background:${color};" title="${escapeHtml(c.course_code)}: ${c.enrolled_students} enrolled"></button>`;
+      })
+      .join("");
+  } else {
+    els.cohortBar.innerHTML = '<div style="flex:1;background:#E4E4E7;border-radius:3px;"></div>';
+  }
+
+  els.courseRankedList.innerHTML = state.courses
+    .map((c) => {
+      const isActive = state.selectedCourseId === c.course_id;
+      const swatch = getCourseSwatch(c.course_id);
+      return `<button type="button" class="course-row ${isActive ? "active" : ""}" data-course-filter="${c.course_id}">
+        <span class="catalog-tab">
+          <span class="catalog-tab-swatch" style="background:${swatch};"></span>
+          ${escapeHtml(c.course_code)}
+        </span>
+        <span class="course-row-name">${escapeHtml(c.course_name)}</span>
+        <span class="course-row-duration">${c.course_duration} ${escapeHtml(c.duration_unit)}</span>
+        <span class="course-row-count">${c.enrolled_students} ${c.enrolled_students === 1 ? "student" : "students"}</span>
       </button>`;
-    }),
-  ];
-  els.courseFilterBar.innerHTML = pills.join("");
+    })
+    .join("");
 
   if (state.selectedCourseId) {
     const selected = state.courses.find((c) => c.course_id === state.selectedCourseId);
     els.filterCaption.textContent = selected
-      ? `Showing students enrolled in ${selected.course_code} (${selected.course_name})`
+      ? `Filtered by ${selected.course_code} (${selected.course_name})`
       : "Filtered by course";
   } else {
-    els.filterCaption.textContent = "Showing all registered students with linked course details";
+    els.filterCaption.textContent = "All registered students";
   }
 }
 
 function renderStudentsTable() {
   if (!state.students.length) {
     els.studentsTableBody.innerHTML =
-      '<tr><td colspan="5" class="muted">No students match the current filter. Register a student on the left to populate the ledger.</td></tr>';
+      '<tr><td colspan="5" class="text-muted">No students match this filter.</td></tr>';
     return;
   }
 
   els.studentsTableBody.innerHTML = state.students
     .map((s) => {
+      const swatch = s.course ? getCourseSwatch(s.course.course_id) : "#A3A3A3";
       const courseHtml = s.course
-        ? `<span class="course-code-tag">${escapeHtml(s.course.course_code)}</span>${escapeHtml(s.course.course_name)}`
-        : '<span class="muted">Unassigned</span>';
+        ? `<div class="course-cell">
+            <span class="catalog-tab">
+              <span class="catalog-tab-swatch" style="background:${swatch};"></span>
+              ${escapeHtml(s.course.course_code)}
+            </span>
+            <span class="course-cell-title">${escapeHtml(s.course.course_name)}</span>
+          </div>`
+        : '<span class="text-muted">Unassigned</span>';
       const durationHtml = s.course
         ? `${s.course.course_duration} ${escapeHtml(s.course.duration_unit)}`
         : "—";
@@ -214,12 +262,17 @@ function renderStudentsTable() {
           <span class="student-email">${escapeHtml(s.email)}</span>
         </td>
         <td>${courseHtml}</td>
-        <td>${durationHtml}</td>
-        <td><span class="status-pill status-${escapeHtml(s.status)}">${escapeHtml(s.status)}</span></td>
+        <td class="col-num">${durationHtml}</td>
+        <td>
+          <span class="status-label">
+            <span class="status-dot dot-${escapeHtml(s.status)}"></span>
+            ${escapeHtml(s.status)}
+          </span>
+        </td>
         <td class="col-actions">
           <div class="action-group">
-            <button type="button" class="btn btn-outline btn-sm" data-edit-id="${s.student_id}">Edit</button>
-            <button type="button" class="btn btn-quiet btn-sm" data-delete-id="${s.student_id}">Delete</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-edit-id="${s.student_id}">Edit</button>
+            <button type="button" class="btn btn-quiet btn-sm" data-delete-id="${s.student_id}">Remove</button>
           </div>
         </td>
       </tr>`;
@@ -227,36 +280,45 @@ function renderStudentsTable() {
     .join("");
 }
 
-function renderCourseCatalog() {
-  els.courseCatalogGrid.innerHTML = state.courses
-    .map(
-      (c) => `<button type="button" class="course-item" data-catalog-course="${c.course_id}">
-        <div class="course-item-top">
-          <span class="course-code-tag">${escapeHtml(c.course_code)}</span>
-          <span class="course-count">${c.enrolled_students} enrolled</span>
-        </div>
-        <h3>${escapeHtml(c.course_name)}</h3>
-        <p class="muted">${c.course_duration} ${escapeHtml(c.duration_unit)} — ${escapeHtml(c.description || "Core curriculum track")}</p>
-      </button>`
-    )
-    .join("");
+function formatAuditEvent(action) {
+  switch (action) {
+    case "REGISTER":
+      return { label: "Registered", dot: "dot-active" };
+    case "COURSE_REASSIGN":
+      return { label: "Course transfer", dot: "dot-graduated" };
+    case "DELETE_CASCADE":
+      return { label: "Removed", dot: "dot-removed" };
+    default:
+      return { label: "Updated", dot: "dot-inactive" };
+  }
+}
+
+function getCourseCodeById(courseId) {
+  if (!courseId) return "None";
+  const found = state.courses.find((c) => c.course_id === courseId);
+  return found ? found.course_code : `#${courseId}`;
 }
 
 function renderAuditTable() {
   if (!state.auditLogs.length) {
-    els.auditTableBody.innerHTML = '<tr><td colspan="5" class="muted">No audit events recorded yet.</td></tr>';
+    els.auditTableBody.innerHTML = '<tr><td colspan="4" class="text-muted">No recorded activity yet.</td></tr>';
     return;
   }
   els.auditTableBody.innerHTML = state.auditLogs
     .map((log) => {
-      const fromCourse = log.old_course_id ? `#${log.old_course_id}` : "none";
-      const toCourse = log.new_course_id ? `#${log.new_course_id}` : "none";
+      const ev = formatAuditEvent(log.action);
+      const fromCode = getCourseCodeById(log.old_course_id);
+      const toCode = getCourseCodeById(log.new_course_id);
       return `<tr>
-        <td><span class="audit-badge audit-${escapeHtml(log.action)}">${escapeHtml(log.action)}</span></td>
+        <td>
+          <span class="status-label">
+            <span class="status-dot ${ev.dot}"></span>
+            ${ev.label}
+          </span>
+        </td>
         <td>${escapeHtml(log.student_email)}</td>
-        <td><span class="course-code-tag">${fromCourse} -&gt; ${toCourse}</span></td>
-        <td>${escapeHtml(log.performed_by)}</td>
-        <td class="muted">${escapeHtml(log.details)}</td>
+        <td><span class="mono-meta">${escapeHtml(fromCode)} -> ${escapeHtml(toCode)}</span></td>
+        <td><span class="mono-meta">${escapeHtml(log.performed_by)}</span></td>
       </tr>`;
     })
     .join("");
@@ -274,31 +336,44 @@ function decodeJwtPayload(token) {
 async function refreshStudentProfile() {
   const profile = await apiFetch("/api/students/me");
   els.studentProfileDetails.innerHTML = `
-    <div class="detail-item"><span>Full name</span><strong>${escapeHtml(profile.full_name)}</strong></div>
+    <div class="detail-item"><span>Student name</span><strong>${escapeHtml(profile.full_name)}</strong></div>
     <div class="detail-item"><span>Email</span><strong>${escapeHtml(profile.email)}</strong></div>
     <div class="detail-item"><span>Enrollment date</span><strong>${escapeHtml(profile.enrollment_date)}</strong></div>
-    <div class="detail-item"><span>Status</span><strong><span class="status-pill status-${escapeHtml(profile.status)}">${escapeHtml(profile.status)}</span></strong></div>
+    <div class="detail-item">
+      <span>Standing</span>
+      <strong>
+        <span class="status-label">
+          <span class="status-dot dot-${escapeHtml(profile.status)}"></span>
+          ${escapeHtml(profile.status)}
+        </span>
+      </strong>
+    </div>
   `;
 
   if (profile.course) {
     els.studentCourseDetails.innerHTML = `
-      <span class="course-code-tag">${escapeHtml(profile.course.course_code)}</span>
+      <div class="enrolled-course-head">
+        <span class="catalog-tab">
+          <span class="catalog-tab-swatch" style="background:#1D4ED8;"></span>
+          ${escapeHtml(profile.course.course_code)}
+        </span>
+        <span class="mono-meta">${profile.course.course_duration} ${escapeHtml(profile.course.duration_unit)}</span>
+      </div>
       <h3>${escapeHtml(profile.course.course_name)}</h3>
-      <p class="muted">Duration: ${profile.course.course_duration} ${escapeHtml(profile.course.duration_unit)}</p>
-      <p class="muted" style="margin-top:6px;">${escapeHtml(profile.course.description || "")}</p>
+      <p class="text-secondary">${escapeHtml(profile.course.description || "")}</p>
     `;
   } else {
-    els.studentCourseDetails.innerHTML = `<p class="muted">You are not currently assigned to a course. Contact the registrar to request placement.</p>`;
+    els.studentCourseDetails.innerHTML = '<p class="text-muted">No course assigned yet. Contact the registrar to request placement.</p>';
   }
 
   const claims = decodeJwtPayload(state.token);
   if (claims && els.studentJwtBox) {
     els.studentJwtBox.innerHTML = `
-      <strong>Stateless JWT RBAC Claims</strong>
-      <div style="margin-top:6px;">
-        <code>sub: "${escapeHtml(claims.sub)}"</code>
-        <code>role: "${escapeHtml(claims.role)}"</code>
-        <code>student_id: ${escapeHtml(claims.student_id)}</code>
+      <span class="token-strip-label">Verified session token</span>
+      <div class="keycap-row">
+        <span class="keycap">sub ${escapeHtml(claims.sub)}</span>
+        <span class="keycap">role ${escapeHtml(claims.role)}</span>
+        <span class="keycap">student_id ${escapeHtml(claims.student_id)}</span>
       </div>
     `;
   }
@@ -351,7 +426,7 @@ els.registerStudentForm.addEventListener("submit", async (event) => {
     });
     els.registerStudentForm.reset();
     await refreshAdminData();
-    showBanner(`Registered ${created.full_name} in ${created.course?.course_code || "registry"}.`);
+    showBanner(`Registered ${created.full_name} in ${created.course?.course_code || "registry"}`);
   } catch (err) {
     showBanner(err.message, "error");
   }
@@ -374,23 +449,24 @@ els.createCourseForm.addEventListener("submit", async (event) => {
     });
     els.createCourseForm.reset();
     await refreshAdminData();
-    showBanner(`Added course ${created.course_code} (${created.course_name}).`);
+    showBanner(`Added course ${created.course_code}`);
   } catch (err) {
     showBanner(err.message, "error");
   }
 });
 
-els.courseFilterBar.addEventListener("click", async (event) => {
-  const pill = event.target.closest("[data-course-filter]");
-  if (!pill) return;
-  state.selectedCourseId = pill.dataset.courseFilter ? Number(pill.dataset.courseFilter) : null;
+async function handleCourseToggle(event) {
+  const target = event.target.closest("[data-course-filter]");
+  if (!target) return;
+  const id = Number(target.dataset.courseFilter);
+  state.selectedCourseId = state.selectedCourseId === id ? null : id;
   await refreshAdminData();
-});
+}
 
-els.courseCatalogGrid.addEventListener("click", async (event) => {
-  const card = event.target.closest("[data-catalog-course]");
-  if (!card) return;
-  state.selectedCourseId = Number(card.dataset.catalogCourse);
+els.cohortBar.addEventListener("click", handleCourseToggle);
+els.courseRankedList.addEventListener("click", handleCourseToggle);
+els.clearCourseFilterBtn.addEventListener("click", async () => {
+  state.selectedCourseId = null;
   await refreshAdminData();
 });
 
@@ -425,7 +501,7 @@ els.studentsTableBody.addEventListener("click", (event) => {
     const courseLabel = student.course
       ? `${student.course.course_code} (${student.course.course_name})`
       : "no active course";
-    els.deleteTargetSummary.textContent = `${student.full_name} (${student.email}) is currently linked to ${courseLabel}. Choose how to handle this relationship:`;
+    els.deleteTargetSummary.textContent = `${student.full_name} is linked to ${courseLabel}. Choose a removal policy.`;
     els.deleteDialog.showModal();
   }
 });
@@ -451,7 +527,7 @@ els.editForm.addEventListener("submit", async (event) => {
     });
     els.editDialog.close();
     await refreshAdminData();
-    showBanner(`Saved changes for ${updated.full_name}.`);
+    showBanner(`Saved changes for ${updated.full_name}`);
   } catch (err) {
     showBanner(err.message, "error");
   }

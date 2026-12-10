@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sciqus Academic Registry — Student &amp; Course Management</title>
+  <title>Sciqus Academic Registry</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/assets/styles.css" />
 </head>
 <body>
@@ -14,57 +14,62 @@
     <div class="topbar-inner">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">S</span>
-        <div>
-          <h1 class="brand-title">Sciqus Academic Registry</h1>
-          <p class="brand-subtitle">Student enrollment and course management desk</p>
-        </div>
+        <span class="brand-title">Sciqus Academic Registry</span>
       </div>
 
       <div class="topbar-actions">
         <div id="sessionBar" class="session-bar hidden">
-          <span id="sessionRoleBadge" class="role-badge"></span>
+          <span id="sessionRole" class="session-role"></span>
           <span id="sessionEmail" class="session-email"></span>
           <button id="logoutBtn" type="button" class="btn btn-quiet">Sign out</button>
         </div>
-        <a href="/docs" class="btn btn-outline" target="_blank" rel="noopener">Swagger API Docs</a>
+        <a href="/docs" class="btn btn-secondary" target="_blank" rel="noopener">
+          <span>API Docs</span>
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+            <polyline points="15 3 21 3 21 9" />
+            <line x1="10" y1="14" x2="21" y2="3" />
+          </svg>
+        </a>
       </div>
     </div>
   </header>
 
   <main class="page">
-    <!-- Toast feedback banner -->
     <div id="banner" class="banner hidden" role="status" aria-live="polite"></div>
 
     <!-- Sign-in View -->
     <section id="authSection" class="auth-layout">
-      <div class="auth-panel">
-        <h2>Sign in to the registry</h2>
-        <p class="muted">
-          Use an Administrator account for full course and student operations, or a Student account to verify restricted read-only access.
-        </p>
+      <div class="panel auth-panel">
+        <div class="auth-head">
+          <h1>Academic Registry</h1>
+          <p class="text-secondary">
+            Sign in with a registrar account to manage courses and enrollments, or a student account to view your official enrollment slip.
+          </p>
+        </div>
 
         <form id="loginForm" class="stack" novalidate>
           <div class="field">
-            <label for="loginEmail">Email address</label>
+            <label for="loginEmail">Email</label>
             <input id="loginEmail" name="email" type="email" autocomplete="username" required placeholder="admin@sciqus.edu" />
           </div>
           <div class="field">
             <label for="loginPassword">Password</label>
-            <input id="loginPassword" name="password" type="password" autocomplete="current-password" required placeholder="Enter password" />
+            <input id="loginPassword" name="password" type="password" autocomplete="current-password" required placeholder="Password" />
           </div>
           <button type="submit" class="btn btn-primary btn-full">Sign in</button>
         </form>
 
         <div class="quick-accounts">
-          <p class="quick-title">Quick demo access</p>
+          <p class="section-caption">Demo accounts</p>
           <div class="quick-grid">
             <button type="button" class="quick-btn" data-email="admin@sciqus.edu" data-pass="Admin@123">
-              <strong>Administrator</strong>
-              <span>admin@sciqus.edu</span>
+              <span class="quick-role">Administrator</span>
+              <span class="quick-email">admin@sciqus.edu</span>
             </button>
             <button type="button" class="quick-btn" data-email="aarav.sharma@sciqus.edu" data-pass="Student@123">
-              <strong>Student (Aarav Sharma)</strong>
-              <span>aarav.sharma@sciqus.edu</span>
+              <span class="quick-role">Student</span>
+              <span class="quick-email">aarav.sharma@sciqus.edu</span>
             </button>
           </div>
         </div>
@@ -73,32 +78,30 @@
 
     <!-- Admin Workspace -->
     <section id="adminWorkspace" class="hidden">
-      <div class="summary-bar">
-        <div class="summary-item">
-          <span class="summary-label">Total students</span>
-          <strong id="metricStudents" class="summary-value">0</strong>
+      <div class="stat-strip">
+        <div class="stat-card">
+          <span class="stat-label">Enrolled students</span>
+          <span id="metricStudents" class="stat-figure">0</span>
+          <span id="metricStudentsMeta" class="stat-meta">Across active tracks</span>
         </div>
-        <div class="summary-item">
-          <span class="summary-label">Active courses</span>
-          <strong id="metricCourses" class="summary-value">0</strong>
+        <div class="stat-card">
+          <span class="stat-label">Active courses</span>
+          <span id="metricCourses" class="stat-figure">0</span>
+          <span class="stat-meta">Current term catalog</span>
         </div>
-        <div class="summary-item">
-          <span class="summary-label">Assigned to a course</span>
-          <strong id="metricAssigned" class="summary-value">0</strong>
-        </div>
-        <div class="summary-item">
-          <span class="summary-label">Database engine</span>
-          <strong class="summary-value summary-mono">PostgreSQL / asyncpg</strong>
+        <div class="stat-card">
+          <span class="stat-label">Course assignments</span>
+          <span id="metricAssigned" class="stat-figure">0</span>
+          <span id="metricAssignedMeta" class="stat-meta">Verified placements</span>
         </div>
       </div>
 
       <div class="workspace-grid">
-        <!-- Left Rail: Registration & Course Creation -->
+        <!-- Left Rail: Registrar Forms -->
         <aside class="rail">
           <div class="panel">
             <div class="panel-head">
               <h2>Register student</h2>
-              <span class="proc-tag">academic.sp_register_student</span>
             </div>
             <form id="registerStudentForm" class="stack">
               <div class="row-2">
@@ -112,7 +115,7 @@
                 </div>
               </div>
               <div class="field">
-                <label for="regEmail">Email address</label>
+                <label for="regEmail">Email</label>
                 <input id="regEmail" type="email" required placeholder="priya.verma@sciqus.edu" />
               </div>
               <div class="row-2">
@@ -130,12 +133,12 @@
                 </div>
               </div>
               <div class="field">
-                <label for="regCourse">Assign course</label>
+                <label for="regCourse">Course</label>
                 <select id="regCourse" required></select>
               </div>
               <div class="field">
-                <label for="regPortalPass">Portal password (optional)</label>
-                <input id="regPortalPass" type="password" minlength="6" placeholder="Min 6 chars to enable student login" />
+                <label for="regPortalPass">Portal password</label>
+                <input id="regPortalPass" type="password" minlength="6" placeholder="Optional password" />
               </div>
               <button type="submit" class="btn btn-primary btn-full">Register student</button>
             </form>
@@ -148,10 +151,10 @@
             <form id="createCourseForm" class="stack">
               <div class="field">
                 <label for="courseName">Course title</label>
-                <input id="courseName" required placeholder="Database Internals & Indexing" />
+                <input id="courseName" required placeholder="Database Internals" />
               </div>
               <div class="field">
-                <label for="courseCode">Course code</label>
+                <label for="courseCode">Catalog code</label>
                 <input id="courseCode" required placeholder="CS-504" />
               </div>
               <div class="row-2">
@@ -168,29 +171,45 @@
                 </div>
               </div>
               <div class="field">
-                <label for="courseDesc">Description</label>
-                <input id="courseDesc" placeholder="Short syllabus summary" />
+                <label for="courseDesc">Summary</label>
+                <input id="courseDesc" placeholder="Syllabus overview" />
               </div>
-              <button type="submit" class="btn btn-outline btn-full">Add course</button>
+              <button type="submit" class="btn btn-secondary btn-full">Add course</button>
             </form>
           </div>
         </aside>
 
-        <!-- Main Ledger Area -->
-        <div class="ledger-col">
+        <!-- Main Ledger Column -->
+        <div class="main-col">
+          <!-- Moment 1: Cohort Enrollment Distribution + Ranked Course Catalog -->
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Course enrollment</h2>
+                <p class="text-muted">Select a course to filter the student ledger</p>
+              </div>
+              <button id="clearCourseFilterBtn" type="button" class="btn btn-quiet btn-sm hidden">Show all courses</button>
+            </div>
+
+            <div id="cohortBar" class="cohort-bar" aria-label="Course enrollment share"></div>
+            <div id="courseRankedList" class="course-list"></div>
+          </div>
+
+          <!-- Enrolled Students Ledger -->
           <div class="panel">
             <div class="ledger-toolbar">
               <div>
                 <h2>Enrolled students</h2>
-                <p id="filterCaption" class="muted">Showing all registered students with linked course details</p>
+                <p id="filterCaption" class="text-muted">All registered students</p>
               </div>
               <div class="search-wrap">
-                <input id="studentSearch" type="search" placeholder="Search name, email, or code" aria-label="Search students" />
+                <svg class="search-icon icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="8" />
+                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                </svg>
+                <input id="studentSearch" type="search" placeholder="Search" aria-label="Search students" />
               </div>
             </div>
-
-            <!-- Course Filter Strip -->
-            <div id="courseFilterBar" class="filter-strip" aria-label="Filter students by course"></div>
 
             <div class="table-wrap">
               <table class="ledger-table">
@@ -198,7 +217,7 @@
                   <tr>
                     <th>Student</th>
                     <th>Course</th>
-                    <th>Duration</th>
+                    <th class="col-num">Duration</th>
                     <th>Status</th>
                     <th class="col-actions">Actions</th>
                   </tr>
@@ -208,30 +227,22 @@
             </div>
           </div>
 
-          <!-- Course Catalog Overview -->
+          <!-- Compact Activity Ledger -->
           <div class="panel">
             <div class="panel-head">
-              <h2>Course catalog</h2>
-              <span class="muted">Click any course to view enrolled students</span>
-            </div>
-            <div id="courseCatalogGrid" class="catalog-grid"></div>
-          </div>
-
-          <!-- Transactional Audit Trail -->
-          <div class="panel">
-            <div class="panel-head">
-              <h2>Transactional audit log</h2>
-              <span class="proc-tag">audit.student_course_audit</span>
+              <div>
+                <h2>Activity ledger</h2>
+                <p class="text-muted">Recent registrations, course transfers, and removals</p>
+              </div>
             </div>
             <div class="table-wrap">
               <table class="ledger-table audit-table">
                 <thead>
                   <tr>
-                    <th>Action</th>
+                    <th>Event</th>
                     <th>Student</th>
-                    <th>Course transition</th>
-                    <th>Performed by</th>
-                    <th>Details</th>
+                    <th>Course change</th>
+                    <th>Recorded by</th>
                   </tr>
                 </thead>
                 <tbody id="auditTableBody"></tbody>
@@ -242,20 +253,27 @@
       </div>
     </section>
 
-    <!-- Student Read-Only Workspace -->
+    <!-- Student Read-Only Workspace (Moment 2: Official Enrollment Slip) -->
     <section id="studentWorkspace" class="student-view hidden">
-      <div class="panel student-card">
-        <div class="panel-head">
-          <h2>Your enrollment record</h2>
-          <span class="role-badge role-student">Student read-only</span>
+      <div class="panel slip-card">
+        <div class="slip-header">
+          <div>
+            <p class="slip-kicker">Academic term 2026</p>
+            <h1>Official enrollment slip</h1>
+          </div>
+          <div class="slip-stamp">
+            <span class="status-dot dot-active"></span>
+            <span>Verified record</span>
+          </div>
         </div>
-        <p class="muted">
-          Signed in with Student permissions. You can inspect your personal registration and assigned course details; administrative endpoints are restricted.
+
+        <p class="text-secondary slip-note">
+          Read-only view for your student account. Contact the registrar to request a course transfer or update personal details.
         </p>
 
         <div id="studentProfileDetails" class="detail-grid"></div>
         <div id="studentCourseDetails" class="enrolled-course-box"></div>
-        <div id="studentJwtBox" class="jwt-claims-box"></div>
+        <div id="studentJwtBox" class="token-strip"></div>
       </div>
     </section>
   </main>
@@ -264,8 +282,13 @@
   <dialog id="editStudentDialog" class="modal">
     <form id="editStudentForm" method="dialog" class="stack">
       <div class="modal-head">
-        <h3>Edit student &amp; reassign course</h3>
-        <button type="button" class="icon-close" data-close="editStudentDialog" aria-label="Close">&times;</button>
+        <h3>Edit student record</h3>
+        <button type="button" class="icon-close" data-close="editStudentDialog" aria-label="Close">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
       </div>
       <input type="hidden" id="editStudentId" />
       <div class="row-2">
@@ -279,7 +302,7 @@
         </div>
       </div>
       <div class="field">
-        <label for="editEmail">Email address</label>
+        <label for="editEmail">Email</label>
         <input id="editEmail" type="email" required />
       </div>
       <div class="row-2">
@@ -307,23 +330,28 @@
     </form>
   </dialog>
 
-  <!-- Delete Student Policy Modal (Restrict vs Cascade) -->
+  <!-- Delete Student Policy Modal -->
   <dialog id="deleteStudentDialog" class="modal">
     <div class="stack">
       <div class="modal-head">
-        <h3>Delete student record</h3>
-        <button type="button" class="icon-close" data-close="deleteStudentDialog" aria-label="Close">&times;</button>
+        <h3>Remove student</h3>
+        <button type="button" class="icon-close" data-close="deleteStudentDialog" aria-label="Close">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
       </div>
-      <p id="deleteTargetSummary" class="muted"></p>
+      <p id="deleteTargetSummary" class="text-secondary"></p>
       <div class="policy-options">
         <div class="policy-card">
-          <strong>Restrict deletion</strong>
-          <p class="muted">Blocks deletion if the student is still assigned to a course (HTTP 409 Conflict).</p>
-          <button id="confirmRestrictDelete" type="button" class="btn btn-outline">Delete with restrict</button>
+          <span class="policy-title">Restrict removal</span>
+          <p class="text-muted">Prevents deletion while the student is still enrolled in a course.</p>
+          <button id="confirmRestrictDelete" type="button" class="btn btn-secondary">Delete with restrict</button>
         </div>
         <div class="policy-card policy-danger">
-          <strong>Cascade deletion</strong>
-          <p class="muted">Audits course detachment, deletes the student, and cleans up their linked portal login atomically.</p>
+          <span class="policy-title">Cascade removal</span>
+          <p class="text-muted">Logs course detachment, removes the student, and closes their portal login.</p>
           <button id="confirmCascadeDelete" type="button" class="btn btn-danger">Delete with cascade</button>
         </div>
       </div>
