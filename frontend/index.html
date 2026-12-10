@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sciqus Academic Registry — Student &amp; Course Management</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">S</span>
+        <div>
+          <h1 class="brand-title">Sciqus Academic Registry</h1>
+          <p class="brand-subtitle">Student enrollment and course management desk</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div id="sessionBar" class="session-bar hidden">
+          <span id="sessionRoleBadge" class="role-badge"></span>
+          <span id="sessionEmail" class="session-email"></span>
+          <button id="logoutBtn" type="button" class="btn btn-quiet">Sign out</button>
+        </div>
+        <a href="/docs" class="btn btn-outline" target="_blank" rel="noopener">Swagger API Docs</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <!-- Toast feedback banner -->
+    <div id="banner" class="banner hidden" role="status" aria-live="polite"></div>
+
+    <!-- Sign-in View -->
+    <section id="authSection" class="auth-layout">
+      <div class="auth-panel">
+        <h2>Sign in to the registry</h2>
+        <p class="muted">
+          Use an Administrator account for full course and student operations, or a Student account to verify restricted read-only access.
+        </p>
+
+        <form id="loginForm" class="stack" novalidate>
+          <div class="field">
+            <label for="loginEmail">Email address</label>
+            <input id="loginEmail" name="email" type="email" autocomplete="username" required placeholder="admin@sciqus.edu" />
+          </div>
+          <div class="field">
+            <label for="loginPassword">Password</label>
+            <input id="loginPassword" name="password" type="password" autocomplete="current-password" required placeholder="Enter password" />
+          </div>
+          <button type="submit" class="btn btn-primary btn-full">Sign in</button>
+        </form>
+
+        <div class="quick-accounts">
+          <p class="quick-title">Quick demo access</p>
+          <div class="quick-grid">
+            <button type="button" class="quick-btn" data-email="admin@sciqus.edu" data-pass="Admin@123">
+              <strong>Administrator</strong>
+              <span>admin@sciqus.edu</span>
+            </button>
+            <button type="button" class="quick-btn" data-email="aarav.sharma@sciqus.edu" data-pass="Student@123">
+              <strong>Student (Aarav Sharma)</strong>
+              <span>aarav.sharma@sciqus.edu</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Admin Workspace -->
+    <section id="adminWorkspace" class="hidden">
+      <div class="summary-bar">
+        <div class="summary-item">
+          <span class="summary-label">Total students</span>
+          <strong id="metricStudents" class="summary-value">0</strong>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Active courses</span>
+          <strong id="metricCourses" class="summary-value">0</strong>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Assigned to a course</span>
+          <strong id="metricAssigned" class="summary-value">0</strong>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Database engine</span>
+          <strong class="summary-value summary-mono">PostgreSQL / asyncpg</strong>
+        </div>
+      </div>
+
+      <div class="workspace-grid">
+        <!-- Left Rail: Registration & Course Creation -->
+        <aside class="rail">
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Register student</h2>
+              <span class="proc-tag">sp_register_student</span>
+            </div>
+            <form id="registerStudentForm" class="stack">
+              <div class="row-2">
+                <div class="field">
+                  <label for="regFirstName">First name</label>
+                  <input id="regFirstName" required placeholder="Priya" />
+                </div>
+                <div class="field">
+                  <label for="regLastName">Last name</label>
+                  <input id="regLastName" required placeholder="Verma" />
+                </div>
+              </div>
+              <div class="field">
+                <label for="regEmail">Email address</label>
+                <input id="regEmail" type="email" required placeholder="priya.verma@sciqus.edu" />
+              </div>
+              <div class="row-2">
+                <div class="field">
+                  <label for="regPhone">Phone</label>
+                  <input id="regPhone" placeholder="+91-98201-55000" />
+                </div>
+                <div class="field">
+                  <label for="regStatus">Status</label>
+                  <select id="regStatus">
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                    <option value="graduated">Graduated</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field">
+                <label for="regCourse">Assign course</label>
+                <select id="regCourse" required></select>
+              </div>
+              <div class="field">
+                <label for="regPortalPass">Portal password (optional)</label>
+                <input id="regPortalPass" type="password" minlength="6" placeholder="Min 6 chars to enable student login" />
+              </div>
+              <button type="submit" class="btn btn-primary btn-full">Register student</button>
+            </form>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Add course</h2>
+            </div>
+            <form id="createCourseForm" class="stack">
+              <div class="field">
+                <label for="courseName">Course title</label>
+                <input id="courseName" required placeholder="Database Internals & Indexing" />
+              </div>
+              <div class="field">
+                <label for="courseCode">Course code</label>
+                <input id="courseCode" required placeholder="CS-504" />
+              </div>
+              <div class="row-2">
+                <div class="field">
+                  <label for="courseDuration">Duration</label>
+                  <input id="courseDuration" type="number" min="1" max="120" value="12" required />
+                </div>
+                <div class="field">
+                  <label for="courseUnit">Unit</label>
+                  <select id="courseUnit">
+                    <option value="weeks">Weeks</option>
+                    <option value="months" selected>Months</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field">
+                <label for="courseDesc">Description</label>
+                <input id="courseDesc" placeholder="Short syllabus summary" />
+              </div>
+              <button type="submit" class="btn btn-outline btn-full">Add course</button>
+            </form>
+          </div>
+        </aside>
+
+        <!-- Main Ledger Area -->
+        <div class="ledger-col">
+          <div class="panel">
+            <div class="ledger-toolbar">
+              <div>
+                <h2>Enrolled students</h2>
+                <p id="filterCaption" class="muted">Showing all registered students with linked course details</p>
+              </div>
+              <div class="search-wrap">
+                <input id="studentSearch" type="search" placeholder="Search name, email, or code" aria-label="Search students" />
+              </div>
+            </div>
+
+            <!-- Course Filter Strip -->
+            <div id="courseFilterBar" class="filter-strip" aria-label="Filter students by course"></div>
+
+            <div class="table-wrap">
+              <table class="ledger-table">
+                <thead>
+                  <tr>
+                    <th>Student</th>
+                    <th>Course</th>
+                    <th>Duration</th>
+                    <th>Status</th>
+                    <th class="col-actions">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="studentsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Course Catalog Overview -->
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Course catalog</h2>
+              <span class="muted">Click any course to view enrolled students</span>
+            </div>
+            <div id="courseCatalogGrid" class="catalog-grid"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Student Read-Only Workspace -->
+    <section id="studentWorkspace" class="student-view hidden">
+      <div class="panel student-card">
+        <div class="panel-head">
+          <h2>Your enrollment record</h2>
+          <span class="role-badge role-student">Student read-only</span>
+        </div>
+        <p class="muted">
+          Signed in with Student permissions. You can inspect your personal registration and assigned course details; administrative endpoints are restricted.
+        </p>
+
+        <div id="studentProfileDetails" class="detail-grid"></div>
+        <div id="studentCourseDetails" class="enrolled-course-box"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Edit Student / Reassign Course Modal -->
+  <dialog id="editStudentDialog" class="modal">
+    <form id="editStudentForm" method="dialog" class="stack">
+      <div class="modal-head">
+        <h3>Edit student &amp; reassign course</h3>
+        <button type="button" class="icon-close" data-close="editStudentDialog" aria-label="Close">&times;</button>
+      </div>
+      <input type="hidden" id="editStudentId" />
+      <div class="row-2">
+        <div class="field">
+          <label for="editFirstName">First name</label>
+          <input id="editFirstName" required />
+        </div>
+        <div class="field">
+          <label for="editLastName">Last name</label>
+          <input id="editLastName" required />
+        </div>
+      </div>
+      <div class="field">
+        <label for="editEmail">Email address</label>
+        <input id="editEmail" type="email" required />
+      </div>
+      <div class="row-2">
+        <div class="field">
+          <label for="editPhone">Phone</label>
+          <input id="editPhone" />
+        </div>
+        <div class="field">
+          <label for="editStatus">Status</label>
+          <select id="editStatus">
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+            <option value="graduated">Graduated</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="editCourse">Assigned course</label>
+        <select id="editCourse"></select>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-quiet" data-close="editStudentDialog">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save changes</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Delete Student Policy Modal (Restrict vs Cascade) -->
+  <dialog id="deleteStudentDialog" class="modal">
+    <div class="stack">
+      <div class="modal-head">
+        <h3>Delete student record</h3>
+        <button type="button" class="icon-close" data-close="deleteStudentDialog" aria-label="Close">&times;</button>
+      </div>
+      <p id="deleteTargetSummary" class="muted"></p>
+      <div class="policy-options">
+        <div class="policy-card">
+          <strong>Restrict deletion</strong>
+          <p class="muted">Blocks deletion if the student is still assigned to a course (HTTP 409 Conflict).</p>
+          <button id="confirmRestrictDelete" type="button" class="btn btn-outline">Delete with restrict</button>
+        </div>
+        <div class="policy-card policy-danger">
+          <strong>Cascade deletion</strong>
+          <p class="muted">Audits course detachment, deletes the student, and cleans up their linked portal login atomically.</p>
+          <button id="confirmCascadeDelete" type="button" class="btn btn-danger">Delete with cascade</button>
+        </div>
+      </div>
+      <div id="deleteInlineError" class="inline-error hidden"></div>
+    </div>
+  </dialog>
+
+  <script src="/assets/app.js"></script>
+</body>
+</html>
